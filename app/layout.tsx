@@ -1,0 +1,36 @@
+import type { Metadata } from "next";
+import CursorFollower from "@/components/CursorFollower";
+import IntroOverlay from "@/components/IntroOverlay";
+import SiteBackground from "@/components/SiteBackground";
+import SiteFooter from "@/components/SiteFooter";
+import SiteHeader from "@/components/SiteHeader";
+import "katex/dist/katex.min.css";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: { default: "StudyHub | Ôn thi THPT quốc gia", template: "%s | StudyHub" },
+  description: "Tổ hợp lý thuyết, ngân hàng đề và công cụ giải đề Toán - Lý - Tin học lớp 12, có kiểm chứng đáp án.",
+};
+
+// Đặt theme và trạng thái hiệu ứng mở đầu trước khi React hydrate để không giật lúc tải trang.
+const themeScript = `try{var t=localStorage.getItem('studyhub-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';}document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='dark';}`;
+const introScript = `try{var s=sessionStorage.getItem('studyhub-intro-seen')==='1'||window.matchMedia('(prefers-reduced-motion: reduce)').matches;document.documentElement.dataset.intro=s?'skip':'play';}catch(e){document.documentElement.dataset.intro='play';}`;
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="vi" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: introScript }} />
+      </head>
+      <body>
+        <SiteBackground />
+        <IntroOverlay />
+        <CursorFollower />
+        <SiteHeader />
+        <main className="container">{children}</main>
+        <SiteFooter />
+      </body>
+    </html>
+  );
+}

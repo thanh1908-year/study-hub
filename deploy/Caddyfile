@@ -1,0 +1,38 @@
+# Đặt biến môi trường cho Caddy (xem deploy/TAILSCALE.md):
+#   STUDY_DOMAIN=study.example.com
+#   ADMIN_DOMAIN=admin.example.com
+#   CADDY_EMAIL=admin@example.com
+# Caddy tự cấp cert Let's Encrypt nếu DNS đã trỏ tới máy này.
+
+{
+	email {$CADDY_EMAIL:admin@example.com}
+}
+
+{$STUDY_DOMAIN:study.example.com} {
+	# Chặn đường dẫn quản trị ngay tại reverse proxy (ngoài lớp kiểm tra của app).
+	@admin path /admin /admin/* /api/admin /api/admin/*
+	handle @admin {
+		respond "Trang quản trị chỉ truy cập qua Tailscale." 403
+	}
+
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3000 {
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Real-IP {remote_host}
+	}
+}
+
+{$ADMIN_DOMAIN:admin.example.com} {
+	# Tailscale CGNAT IPv4 + IPv6 ULA.
+	@tailscale remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
+	handle @tailscale {
+		encode zstd gzip
+		reverse_proxy 127.0.0.1:3000 {
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+	handle {
+		respond "Forbidden: yêu cầu này không đến từ tailnet." 403
+	}
+}

@@ -1,0 +1,39 @@
+services:
+  web:
+    image: node:24-alpine
+    working_dir: /app
+    command: sh -c "npm ci && npm run build && npm run start"
+    environment:
+      NODE_ENV: production
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      DATABASE_PATH: /app/data/studyhub.db
+      SOLVER_URL: http://solver:8000
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@studyhub.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+      OLLAMA_AUTO: ${OLLAMA_AUTO:-1}
+    volumes:
+      - ..:/app
+    ports:
+      - "3000:3000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - solver
+
+  solver:
+    image: python:3.13-slim
+    working_dir: /app/solver
+    command: sh -c "pip install --no-cache-dir -r requirements.txt && python main.py"
+    environment:
+      SOLVER_HOST: 0.0.0.0
+      SOLVER_PORT: 8000
+      SOLVER_CORS_ORIGINS: ${APP_URL:-http://localhost:3000}
+    volumes:
+      - ..:/app
+    expose:
+      - "8000"
