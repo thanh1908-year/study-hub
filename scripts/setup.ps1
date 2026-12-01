@@ -12,13 +12,13 @@ Assert-Command "node"
 Assert-Command "npm"
 Assert-Command "python"
 
-Write-Host "[1/5] Cài dependency Node..." -ForegroundColor Cyan
-npm install
+Write-Host "[1/6] Cài dependency Node..." -ForegroundColor Cyan
+cmd /c npm install
 
-Write-Host "[2/5] Cài dependency Python (SymPy, OCR, PDF, DOCX)..." -ForegroundColor Cyan
+Write-Host "[2/6] Cài dependency Python (SymPy, OCR, PDF, DOCX)..." -ForegroundColor Cyan
 python -m pip install -r solver\requirements.txt
 
-Write-Host "[3/5] Chuẩn bị .env.local..." -ForegroundColor Cyan
+Write-Host "[3/6] Chuẩn bị .env.local..." -ForegroundColor Cyan
 if (-not (Test-Path ".env.local")) {
   Copy-Item ".env.example" ".env.local"
   $bytes = New-Object byte[] 18
@@ -31,16 +31,26 @@ if (-not (Test-Path ".env.local")) {
   Write-Host "  .env.local đã tồn tại, giữ nguyên cấu hình hiện tại."
 }
 
-New-Item -ItemType Directory -Force -Path "data" | Out-Null
+Write-Host "[4/6] Tạo database D1 local và nạp nội dung..." -ForegroundColor Cyan
+cmd /c npm run db:migrate:local
 
-Write-Host "[4/5] Kiểm tra bộ giải..." -ForegroundColor Cyan
+$password = ""
+$line = Get-Content ".env.local" | Where-Object { $_ -match '^ADMIN_PASSWORD=' } | Select-Object -First 1
+if ($line) { $password = $line.Substring("ADMIN_PASSWORD=".Length) }
+if ($password) {
+  node scripts/create-admin.mjs --local --password $password
+} else {
+  node scripts/create-admin.mjs --local
+}
+
+Write-Host "[5/6] Kiểm tra bộ giải..." -ForegroundColor Cyan
 python solver\selftest.py
 
-Write-Host "[5/5] Kiểm tra kiểu TypeScript..." -ForegroundColor Cyan
-npm run typecheck
+Write-Host "[6/6] Kiểm tra kiểu TypeScript..." -ForegroundColor Cyan
+cmd /c npm run typecheck
 
 Write-Host ""
 Write-Host "Xong. Chạy 2 terminal:" -ForegroundColor Green
 Write-Host "  Terminal 1: python solver\main.py"
-Write-Host "  Terminal 2: npm run dev"
-Write-Host "Mở http://localhost:3000 - bạn có thể đăng nhập ngay bằng ADMIN_EMAIL/ADMIN_PASSWORD trong .env.local."
+Write-Host "  Terminal 2: cmd /c npm run dev"
+Write-Host "Mở http://localhost:3000 - đăng nhập bằng ADMIN_EMAIL/ADMIN_PASSWORD trong .env.local."

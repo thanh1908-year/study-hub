@@ -4,10 +4,15 @@ import { requireUser } from "@/lib/auth";
 import { getProblemById, listAttempts } from "@/lib/db";
 
 export const metadata = { title: "Tài khoản của tôi" };
+export const dynamic = "force-dynamic";
 
 export default async function AccountPage() {
   const user = await requireUser();
-  const attempts = listAttempts(user.id);
+  const attempts = await listAttempts(user.id);
+  const problemEntries = await Promise.all(
+    attempts.map(async (attempt) => [attempt.id, await getProblemById(attempt.problem_id)] as const),
+  );
+  const problems = new Map(problemEntries);
 
   return (
     <>
@@ -31,7 +36,7 @@ export default async function AccountPage() {
         {attempts.length === 0 ? <p className="empty">Bạn chưa giải đề nào. <Link href="/problems" className="success">Vào ngân hàng đề →</Link></p> : (
           <div className="list">
             {attempts.map((attempt) => {
-              const problem = getProblemById(attempt.problem_id);
+              const problem = problems.get(attempt.id) ?? null;
               const verification = attempt.result?.verification;
               return (
                 <div key={attempt.id} className="list-item">

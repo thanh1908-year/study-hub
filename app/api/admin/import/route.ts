@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   }
 
   const fallbackTitle = file.name.replace(/\.[^.]+$/, "");
-  const document = createDocument({
+  const document = await createDocument({
     title: String(form.get("title") || fallbackTitle),
     subject: (String(form.get("subject") || "khac") as "toan" | "ly" | "tin" | "khac"),
     topic: String(form.get("topic") || "Tài liệu nhập"),

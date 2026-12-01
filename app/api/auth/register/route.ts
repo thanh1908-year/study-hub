@@ -21,11 +21,11 @@ export async function POST(request: Request) {
   if (password.length < 8) {
     return NextResponse.json({ error: "Mật khẩu phải có ít nhất 8 ký tự." }, { status: 400 });
   }
-  if (getUserByEmail(email)) {
+  if (await getUserByEmail(email)) {
     return NextResponse.json({ error: "Email này đã được đăng ký." }, { status: 409 });
   }
 
-  const user = createUser(email, name, hashPassword(password));
-  await setSessionCookie(startSession(user.id));
+  const user = await createUser(email, name, hashPassword(password));
+  await setSessionCookie(await startSession(user.id));
   return NextResponse.json({ user });
 }

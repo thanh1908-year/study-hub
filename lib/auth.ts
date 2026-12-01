@@ -20,7 +20,7 @@ export async function setSessionCookie(token: string) {
 export async function clearSessionCookie() {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
-  deleteSession(token);
+  await deleteSession(token);
   store.delete(SESSION_COOKIE);
 }
 
@@ -41,6 +41,6 @@ export async function requireAdmin(): Promise<User> {
   return user;
 }
 
-export function startSession(userId: string): string {
+export async function startSession(userId: string): Promise<string> {
   return createSession(userId);
 }

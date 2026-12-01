@@ -1,0 +1,16 @@
+# Render Blueprint: dịch vụ solver Python (FastAPI + SymPy + OCR) cho StudyHub.
+# Cách dùng: đăng nhập render.com -> New -> Blueprint -> chọn repo này.
+# Sau khi deploy, lấy URL dạng https://studyhub-solver.onrender.com và đặt
+# SOLVER_URL trong Cloudflare Worker (Settings -> Variables and Secrets).
+services:
+  - type: web
+    name: studyhub-solver
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./solver/Dockerfile
+    dockerContext: ./solver
+    healthCheckPath: /health
+    envVars:
+      - key: SOLVER_CORS_ORIGINS
+        value: "*"

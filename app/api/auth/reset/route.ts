@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   if (password.length < 8) {
     return NextResponse.json({ error: "Mật khẩu phải có ít nhất 8 ký tự." }, { status: 400 });
   }
-  if (!consumePasswordReset(token, hashPassword(password))) {
+  if (!(await consumePasswordReset(token, hashPassword(password)))) {
     return NextResponse.json({ error: "Token không hợp lệ hoặc đã hết hạn." }, { status: 400 });
   }
   return NextResponse.json({ ok: true });

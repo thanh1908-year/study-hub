@@ -3,9 +3,11 @@ import { notFound } from "next/navigation";
 import RichContent from "@/components/RichContent";
 import { getDocumentById } from "@/lib/db";
 
+export const dynamic = "force-dynamic";
+
 export default async function DocumentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const document = getDocumentById(id);
+  const document = await getDocumentById(id);
   if (!document) notFound();
 
   return (

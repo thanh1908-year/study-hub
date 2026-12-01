@@ -1,10 +1,14 @@
 node_modules
 .next
+.open-next
+.wrangler
 .env.local
 .env
+.dev.vars
 data/*.db*
 data/admin-credentials.txt
 __pycache__
 *.pyc
 .venv
 tsconfig.tsbuildinfo
+AGENTS.md

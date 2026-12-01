@@ -23,7 +23,7 @@ export default async function ExamRunnerPage({ params }: Props) {
   } catch {
     /* giữ nguyên tag nếu không mã hóa */
   }
-  const problems = listProblemsByExamTag(decoded);
+  const problems = await listProblemsByExamTag(decoded);
   if (problems.length === 0) notFound();
 
   const subject = problems[0].subject;

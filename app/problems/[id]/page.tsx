@@ -6,11 +6,13 @@ import { getProblemById } from "@/lib/db";
 import { renderProblemHtml } from "@/lib/math-render";
 import { SOLVER_KINDS } from "@/lib/solver-kinds";
 
+export const dynamic = "force-dynamic";
+
 const PART_NAME: Record<number, string> = { 1: "Phần I · Nhiều lựa chọn", 2: "Phần II · Đúng/Sai", 3: "Phần III · Trả lời ngắn" };
 
 export default async function ProblemPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const problem = getProblemById(id);
+  const problem = await getProblemById(id);
   if (!problem) notFound();
 
   const subjectName = problem.subject === "tin" ? "Tin học" : problem.subject === "ly" ? "Lý" : "Toán";

@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   if (!id || !["user", "admin"].includes(role)) {
     return NextResponse.json({ error: "Thiếu id hoặc role không hợp lệ." }, { status: 400 });
   }
-  if (!getUserById(id)) return NextResponse.json({ error: "Không tìm thấy người dùng." }, { status: 404 });
-  setUserRole(id, role);
+  if (!(await getUserById(id))) return NextResponse.json({ error: "Không tìm thấy người dùng." }, { status: 404 });
+  await setUserRole(id, role);
   return NextResponse.json({ ok: true });
 }

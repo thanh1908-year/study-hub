@@ -3,12 +3,16 @@ import { notFound } from "next/navigation";
 import RichContent from "@/components/RichContent";
 import { getTheoryBySlug, listProblems } from "@/lib/db";
 
+export const dynamic = "force-dynamic";
+
 export default async function TheoryPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const theory = getTheoryBySlug(slug);
+  const theory = await getTheoryBySlug(slug);
   if (!theory) notFound();
 
-  const related = listProblems({ subject: theory.subject }).filter((item) => item.topic === theory.topic).slice(0, 6);
+  const related = (await listProblems({ subject: theory.subject }))
+    .filter((item) => item.topic === theory.topic)
+    .slice(0, 6);
 
   return (
     <>

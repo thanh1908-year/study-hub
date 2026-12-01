@@ -10,11 +10,25 @@ export function isTailnetIp(ip: string): boolean {
   return a === 100 && b >= 64 && b <= 127;
 }
 
+/**
+ * Mặc định tắt kiểm tra tailnet để site công khai trên Cloudflare vẫn vào được
+ * trang quản trị bằng tài khoản role=admin. Bật lại bằng ADMIN_REQUIRE_TAILNET=1
+ * khi tự host trong mạng nội bộ/Tailscale.
+ */
+export function adminRequiresTailnet(): boolean {
+  return process.env.ADMIN_REQUIRE_TAILNET === "1";
+}
+
 export async function requestIp(): Promise<string> {
   const h = await headers();
   const forwarded = h.get("x-forwarded-for")?.split(",")[0]?.trim();
   if (forwarded) return forwarded;
-  return h.get("x-real-ip")?.trim() || h.get("remote-addr")?.trim() || "";
+  return (
+    h.get("cf-connecting-ip")?.trim() ||
+    h.get("x-real-ip")?.trim() ||
+    h.get("remote-addr")?.trim() ||
+    ""
+  );
 }
 
 export async function isTailnetRequest(): Promise<boolean> {

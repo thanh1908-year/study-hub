@@ -4,15 +4,16 @@ import { listDocuments, listTheories } from "@/lib/db";
 import { SUBJECTS, type Subject } from "@/lib/types";
 
 export const metadata = { title: "Thư viện lý thuyết & tài liệu" };
+export const dynamic = "force-dynamic";
 
 export default async function LibraryPage({ searchParams }: { searchParams: Promise<{ q?: string; subject?: string }> }) {
   const params = await searchParams;
   const query = (params.q || "").trim().toLowerCase();
   const subject = params.subject as Subject | undefined;
 
-  const theories = listTheories(subject).filter((item) =>
+  const theories = (await listTheories(subject)).filter((item) =>
     !query || `${item.title} ${item.summary} ${item.topic}`.toLowerCase().includes(query));
-  const documents = listDocuments().filter((item) =>
+  const documents = (await listDocuments()).filter((item) =>
     (!subject || item.subject === subject) &&
     (!query || `${item.title} ${item.topic} ${item.source}`.toLowerCase().includes(query)));
 

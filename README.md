@@ -20,8 +20,8 @@ Website self-hosted tổ hợp **lý thuyết lớp 12 theo SGK Kết nối tri 
 | Nhúng HTML/CSS/JS | Lý thuyết/tài liệu cho phép HTML; JS chỉ chạy trong `iframe sandbox` (không `allow-same-origin`) |
 | Công thức toán học | KaTeX **self-hosted**, render ngay trên server cho lý thuyết, đề bài, đáp án, các bước giải và kết quả giải đề từ file; hỗ trợ `$...$` / `$$...$$` trong nội dung admin; đoạn code Python/SQL trong `<pre><code>` giữ nguyên |
 | Quản trị | Thêm/sửa/xóa đề, lý thuyết, tài liệu, phân quyền; import tệp; xem trạng thái CAS/LLM |
-| Tailscale | Site public, `/admin` và API quản trị chỉ chấp nhận IP tailnet |
-| Setup | Script `scripts/setup.ps1` / `scripts/setup.sh` tự cài dep và tạo mật khẩu admin ngẫu nhiên |
+| Cloudflare | Web chạy trên Cloudflare Workers (OpenNext), dữ liệu trong **Cloudflare D1**; nhiều người dùng chung một DB. `/admin` bảo vệ bằng role `admin`, có thể bật thêm chặn theo Tailscale |
+| Setup | `scripts/setup.ps1` / `scripts/setup.sh` tự cài dep, tạo D1 local, nạp nội dung và tạo admin |
 
 ---
 
@@ -31,17 +31,15 @@ Website self-hosted tổ hợp **lý thuyết lớp 12 theo SGK Kết nối tri 
 Trình duyệt
    │  HTTPS
    ▼
-Caddy (public domain + admin domain, chặn /admin)
-   ▼
-Next.js 16 (App Router, TypeScript)
-   ├─ lib/db.ts        SQLite qua node:sqlite (không cần native module)
-   ├─ lib/auth.ts      scrypt + session cookie
+Cloudflare Workers (Next.js 16 qua OpenNext)
+   ├─ lib/db.ts        Cloudflare D1 (SQLite serverless, dùng chung cho mọi người)
+   ├─ lib/auth.ts      scrypt + session cookie HttpOnly
    ├─ lib/verify.ts    đối chiếu đáp án + nhãn độ tin cậy
    ├─ /api/solve-exam  upload đề + web tự tìm + nhiều nguồn → CAS + đối chiếu + bản nhập AI tùy chọn
    └─ lib/llm.ts       LLM_API_KEY hoặc auto-detect Ollama
-        │ HTTP nội bộ
+        │ HTTPS
         ▼
-Python FastAPI :8000
+Python FastAPI (Render/Railway/Cloudflare Container)
    ├─ SymPy            phương trình, hệ phương trình, đạo hàm, cực trị, tích phân,
    │                   giới hạn, dãy số, xác suất, cơ học, điện, dao động, hạt nhân
    ├─ AST sandbox      hệ đếm, logic, Python ngắn, giai thừa, palindrome, bitwise,
@@ -52,6 +50,8 @@ Python FastAPI :8000
    │                   bỏ phiếu đồng thuận, nhãn very_high/high/medium/low/unsupported
    └─ extract.py       pypdf/docx/RapidOCR trích văn bản từ PDF, DOCX, TXT và ảnh
 ```
+
+> **Lưu ý gói Cloudflare:** Next.js SSR + đăng nhập dùng scrypt cần **Workers Paid** (từ 5 USD/tháng). Gói Free chỉ có 10 ms CPU mỗi request, không đủ cho SSR/bcrypt/scrypt. D1 có hạn mức miễn phí riêng.
 
 ---
 
@@ -71,7 +71,7 @@ powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 bash scripts/setup.sh
 ```
 
-Script sẽ cài dependency, tạo `.env.local` với **mật khẩu admin ngẫu nhiên**, chạy self-test và kiểm tra TypeScript. Với DB đã tồn tại, hệ thống tự nâng cấp bộ lý thuyết KNTT và **thay toàn bộ ngân hàng đề cũ bằng đề chính thức 2026 lần 2** — **không cần xóa `data/studyhub.db`**. Lưu ý: đây là thay thế có chủ đích nên mọi câu cũ và lịch sử làm bài của chúng bị xóa; thư viện lý thuyết/tài liệu không bị đụng tới.
+Script sẽ cài dependency, tạo `.env.local` với **mật khẩu admin ngẫu nhiên**, tạo **D1 local** trong `.wrangler/state/v3/d1`, nạp sẵn 28 bài lý thuyết + 248 câu đề, tạo tài khoản admin, chạy self-test và kiểm tra TypeScript.
 
 ### Cách thủ công
 
@@ -80,6 +80,13 @@ cd "C:\Users\Acer\Desktop\New folder"
 copy .env.example .env.local
 cmd /c npm install
 python -m pip install -r solver\requirements.txt
+
+# Tạo schema + nội dung trong D1 local
+cmd /c npm run db:migrate:local
+
+# Tạo admin (không truyền --password thì script tự sinh và in ra một lần)
+node scripts/create-admin.mjs --local --email admin@studyhub.local --name Admin
+
 python solver\selftest.py        # kỳ vọng: 39 ca, 0 lỗi (30 bộ giải + 9 phân tích đề)
 ```
 
@@ -95,7 +102,9 @@ Terminal 2 — web:
 cmd /c npm run dev
 ```
 
-Mở `http://localhost:3000`.
+Mở `http://localhost:3000`. `next dev` lấy D1 local qua binding `DB` (nhờ `initOpenNextCloudflareForDev` trong `next.config.ts`), không đọc file `data/studyhub.db` nữa.
+
+Muốn nhập nội dung từ file SQLite cũ: chạy `node scripts/export-d1-content.mjs` để sinh `migrations/0002_content.sql`, sau đó `npm run db:reset:local` rồi `npm run db:migrate:local` (lệnh reset chỉ xóa D1 local).
 
 ### Giao diện & trải nghiệm
 
@@ -105,36 +114,95 @@ Mở `http://localhost:3000`.
 
 ### Đăng nhập admin lần đầu
 
-- Nếu bạn đặt `ADMIN_PASSWORD` trong `.env.local` → dùng email/mật khẩu đó.
-- Nếu để trống → hệ thống tạo mật khẩu ngẫu nhiên và ghi vào **`data/admin-credentials.txt`** ngay khi khởi động lần đầu. Đọc file này để đăng nhập, sau đó đổi mật khẩu tại `/account` và xóa file đi.
+- Chạy `node scripts/create-admin.mjs --local` (hoặc `--remote` khi đã có D1 trên Cloudflare). Script đọc `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` từ biến môi trường/`.env.local`; nếu không có mật khẩu, nó sinh mật khẩu ngẫu nhiên và in ra **một lần**.
+- Mật khẩu chỉ lưu dạng hash `scrypt` trong bảng `users`, không ghi file plaintext.
+- Đăng nhập xong, đổi mật khẩu tại `/account`.
 
 Không còn mật khẩu mặc định `change-me-123` trong mã nguồn.
 
 ---
 
-## 4. Chạy production
+## 4. Triển khai công khai trên Cloudflare
 
-```bash
-npm run build
-npm run start
+### 4.1. Chuẩn bị tài khoản
+
+1. Tạo tài khoản Cloudflare và bật **Workers Paid** (5 USD/tháng) — gói Free không đủ CPU cho Next.js SSR + scrypt.
+2. Đăng nhập wrangler trên máy:
+
+```powershell
+cmd /c npx wrangler login
+cmd /c npx wrangler whoami
 ```
 
-Hoặc dùng `deploy/docker-compose.yml`. Xem `deploy/TAILSCALE.md` để cấu hình public site + admin riêng qua Tailscale. Domain được đọc từ biến `STUDY_DOMAIN` / `ADMIN_DOMAIN` trong `deploy/Caddyfile`.
+Nếu chạy trên CI/không mở được trình duyệt, tạo API token (quyền **Workers Scripts: Edit**, **D1: Edit**, **Account Settings: Read**) rồi đặt `CLOUDFLARE_API_TOKEN` và `CLOUDFLARE_ACCOUNT_ID`.
+
+### 4.2. Tạo D1 và nạp dữ liệu
+
+```powershell
+cmd /c npx wrangler d1 create studyhub
+```
+
+Lệnh trả về `database_id`. Mở `wrangler.jsonc`, thay `00000000-0000-0000-0000-000000000000` bằng ID thật, rồi:
+
+```powershell
+cmd /c npm run db:migrate:remote
+node scripts/create-admin.mjs --remote --email admin@studyhub.local --name Admin
+```
+
+`db:migrate:remote` tạo schema và nạp 28 bài lý thuyết + 248 câu đề từ `migrations/0001_schema.sql` và `migrations/0002_content.sql`. Chạy lại lệnh migration là an toàn (wrangler chỉ áp dụng file chưa chạy).
+
+### 4.3. Deploy solver Python
+
+Solver cần một URL public. Cách nhanh nhất là Render Blueprint có sẵn trong `render.yaml`:
+
+1. Đăng nhập [render.com](https://render.com) → **New → Blueprint** → chọn repo `thanh1908-y/study-hub`.
+2. Render đọc `render.yaml`, build `solver/Dockerfile` và expose `/health`.
+3. Lấy URL dạng `https://studyhub-solver.onrender.com`, kiểm tra `https://.../health` trả `{"ok":true,...}`.
+4. Sửa `SOLVER_URL` trong `wrangler.jsonc` (mục `vars`) thành URL đó.
+
+Có thể thay bằng Railway/Fly.io/Cloudflare Container; chỉ cần một HTTPS URL public tới FastAPI.
+
+### 4.4. Deploy web
+
+```powershell
+cmd /c npm run deploy
+```
+
+Lệnh này build Next.js, đóng gói OpenNext và đẩy Worker `study-hub` lên Cloudflare. Lần đầu sẽ có URL `https://study-hub.<tài-khoản>.workers.dev`. Có thể gắn custom domain trong **Workers & Pages → study-hub → Settings → Domains & Routes**.
+
+Biến bí mật (nếu dùng AI) đặt riêng, không commit:
+
+```powershell
+cmd /c npx wrangler secret put LLM_API_KEY
+```
+
+### 4.5. Kiểm tra sau deploy
+
+- `GET /` → 200
+- `GET /problems` → danh sách đề
+- `GET /exams/toan-2026-lan2-0110` → làm đề 22 câu
+- Đăng nhập `/login` bằng tài khoản admin vừa tạo
+- `GET /api/auth/me` → trả user
+- `POST /api/solve` với `{"kind":"cs.base_convert","data":{"value":"25","from_base":"10","to_base":"2"}}` → `answer: "11001"`
+- `/solve` tải đề → gọi solver public
 
 ### Biến môi trường quan trọng
 
 | Biến | Mặc định | Ghi chú |
 |---|---|---|
-| `DATABASE_PATH` | `./data/studyhub.db` | File SQLite, tự tạo |
-| `SOLVER_URL` | `http://127.0.0.1:8000` | Đổi thành `http://solver:8000` nếu dùng Docker |
-| `ADMIN_EMAIL` | `admin@studyhub.local` | Chỉ tạo khi chưa có admin |
-| `ADMIN_PASSWORD` | trống | Trống = tạo mật khẩu ngẫu nhiên, ghi vào `data/admin-credentials.txt` |
+| `SOLVER_URL` | `http://127.0.0.1:8000` | Production: URL public của solver (Render/Railway...) |
+| `ADMIN_EMAIL` | `admin@studyhub.local` | Dùng cho `scripts/create-admin.mjs` |
+| `ADMIN_PASSWORD` | trống | Dùng cho `scripts/create-admin.mjs`; trống = sinh ngẫu nhiên |
+| `ADMIN_REQUIRE_TAILNET` | `0` | Đặt `1` để chỉ cho phép `/admin` từ IP Tailscale |
 | `LLM_API_KEY` | trống | Có key = dùng provider OpenAI-compatible; trống = tự dò Ollama |
 | `LLM_BASE_URL` | `https://api.openai.com/v1` | OpenAI, Groq, Together, vLLM... |
 | `LLM_MODEL` | `gpt-4o-mini` | Tùy provider |
-| `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Định chỉ dò Ollama local |
+| `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Chỉ dò Ollama local (không dùng được trên Workers) |
 | `OLLAMA_MODEL` | trống | Model ưu tiên; trống = lấy model đầu tiên từ `/api/tags` |
-| `OLLAMA_AUTO` | `1` | Đặt `0` để tắt auto-detect Ollama |
+| `OLLAMA_AUTO` | `0` | Trên Cloudflare nên để `0` |
+| `DATABASE_PATH` | `./data/studyhub.db` | Chỉ dùng cho script export SQLite cũ, không dùng trên Workers |
+
+> Tự host bằng Docker/Caddy/Tailscale vẫn dùng được như trước: xem `deploy/`. Tuy nhiên `lib/db.ts` hiện chỉ hỗ trợ D1, nên bản Docker cũ cần Cloudflare D1 remote hoặc quay lại driver SQLite trước đó.
 
 ---
 
@@ -228,7 +296,7 @@ Nếu bạn có đáp án chính thức đã kiểm chứng, đối chiếu tron
 ## 8. Kiểm tra nhanh API
 
 ```bash
-# Lấy mật khẩu admin từ data/admin-credentials.txt (hoặc .env.local nếu bạn tự đặt)
+# Mật khẩu admin lấy từ output của `node scripts/create-admin.mjs` (hoặc ADMIN_PASSWORD trong .env.local)
 # Đăng nhập admin (cookie lưu trong jar)
 curl -c cookies.txt -H "content-type: application/json" \
   -d '{"email":"admin@studyhub.local","password":"<mật-khẩu-trong-file>"}' \

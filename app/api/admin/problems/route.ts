@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const problem = createProblem({
+    const problem = await createProblem({
       code,
       subject,
       topic: String(body.topic || "Tổng hợp"),
@@ -50,6 +50,6 @@ export async function DELETE(request: Request) {
   if (auth instanceof NextResponse) return auth;
   const id = new URL(request.url).searchParams.get("id");
   if (!id) return NextResponse.json({ error: "Thiếu id." }, { status: 400 });
-  deleteProblem(id);
+  await deleteProblem(id);
   return NextResponse.json({ ok: true });
 }

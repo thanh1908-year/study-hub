@@ -202,7 +202,7 @@ export default function CursorFollower() {
     const over = overRef.current;
     if (!aura || !canvas || !under || !over) return;
 
-    // Canvas cá: để trống lúc đầu, sẽ gắn ảnh thật spirit-whale.webp khi tải xong;
+    // Canvas cá: để trống lúc đầu, sẽ gắn ảnh thật spirit-whale.svg khi tải xong;
     // nếu ảnh lỗi mới vẽ lại hình cá thủ công làm dự phòng.
     const sprite = document.createElement("canvas");
     sprite.width = IW;
@@ -333,7 +333,7 @@ export default function CursorFollower() {
       gl.useProgram(prog);
     }
 
-    // Nạp ảnh cá thật; nếu lỗi thì vẽ lại hình cá thủ công. Canvas2D chỉ cần
+    // Nạp ảnh cá thật (SVG vector có sẵn trong public); nếu lỗi thì vẽ lại hình cá thủ công. Canvas2D chỉ cần
     // vẽ lại sprite, WebGL thì phải nạp lại texture.
     function paintSprite(src: HTMLCanvasElement | HTMLImageElement) {
       spriteCtx.clearRect(0, 0, IW, IH);
@@ -350,7 +350,7 @@ export default function CursorFollower() {
     const fishImg = new Image();
     fishImg.onload = () => paintSprite(fishImg);
     fishImg.onerror = () => paintSprite(buildWhale());
-    fishImg.src = "/spirit-whale.webp";
+    fishImg.src = "/spirit-whale.svg";
 
     let W = 0;
     let H = 0;

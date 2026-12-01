@@ -17,6 +17,7 @@ import {
 } from "@/lib/exam";
 
 export const metadata = { title: "Ngân hàng đề ôn thi THPT quốc gia" };
+export const dynamic = "force-dynamic";
 
 const SUBJECT_ORDER: Record<Subject, number> = { toan: 0, ly: 1, tin: 2 };
 
@@ -268,9 +269,9 @@ export default async function ProblemsPage({ searchParams }: { searchParams: Pro
   const params = await searchParams;
   const subject = params.subject as Subject | undefined;
   const year = params.year && /^\d{4}$/.test(params.year) ? Number(params.year) : undefined;
-  const allProblems = listProblems();
+  const allProblems = await listProblems();
   const years = Array.from(new Set(allProblems.map((item) => item.year).filter((value): value is number => value !== null))).sort((a, b) => b - a);
-  const problems = listProblems({ subject, year, difficulty: params.difficulty || undefined, q: params.q || undefined });
+  const problems = await listProblems({ subject, year, difficulty: params.difficulty || undefined, q: params.q || undefined });
   const papers = groupPapers(problems);
 
   return (

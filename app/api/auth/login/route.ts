@@ -13,13 +13,14 @@ export async function POST(request: Request) {
 
   const email = String(body.email ?? "").trim().toLowerCase();
   const password = String(body.password ?? "");
-  const stored = getPasswordHashByEmail(email);
+  const stored = await getPasswordHashByEmail(email);
 
   if (!stored || !verifyPassword(password, stored)) {
     return NextResponse.json({ error: "Email hoặc mật khẩu không đúng." }, { status: 401 });
   }
 
-  const user = getUserByEmail(email)!;
-  await setSessionCookie(startSession(user.id));
+  const user = await getUserByEmail(email);
+  if (!user) return NextResponse.json({ error: "Email hoặc mật khẩu không đúng." }, { status: 401 });
+  await setSessionCookie(await startSession(user.id));
   return NextResponse.json({ user });
 }

@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   if (!title || !content) {
     return NextResponse.json({ error: "Cần nhập tiêu đề và nội dung." }, { status: 400 });
   }
-  const document = createDocument({
+  const document = await createDocument({
     title,
     subject: String(body.subject || "khac") as "toan" | "ly" | "tin" | "khac",
     topic: String(body.topic || "Tổng hợp"),
@@ -31,6 +31,6 @@ export async function DELETE(request: Request) {
   if (auth instanceof NextResponse) return auth;
   const id = new URL(request.url).searchParams.get("id");
   if (!id) return NextResponse.json({ error: "Thiếu id." }, { status: 400 });
-  deleteDocument(id);
+  await deleteDocument(id);
   return NextResponse.json({ ok: true });
 }

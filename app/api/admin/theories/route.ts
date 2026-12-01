@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Cần slug, tiêu đề, nội dung và môn hợp lệ (toan/ly/tin)." }, { status: 400 });
   }
   try {
-    const theory = createTheory({
+    const theory = await createTheory({
       slug,
       title,
       subject,
@@ -40,6 +40,6 @@ export async function DELETE(request: Request) {
   if (auth instanceof NextResponse) return auth;
   const id = new URL(request.url).searchParams.get("id");
   if (!id) return NextResponse.json({ error: "Thiếu id." }, { status: 400 });
-  deleteTheory(id);
+  await deleteTheory(id);
   return NextResponse.json({ ok: true });
 }

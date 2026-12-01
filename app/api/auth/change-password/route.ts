@@ -23,13 +23,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Mật khẩu mới phải khác mật khẩu hiện tại." }, { status: 400 });
   }
 
-  const stored = getPasswordHashByEmail(user.email);
+  const stored = await getPasswordHashByEmail(user.email);
   if (!stored || !verifyPassword(currentPassword, stored)) {
     return NextResponse.json({ error: "Mật khẩu hiện tại không đúng." }, { status: 401 });
   }
 
-  updatePasswordHash(user.id, hashPassword(newPassword));
-  deleteSessionsForUser(user.id);
+  await updatePasswordHash(user.id, hashPassword(newPassword));
+  await deleteSessionsForUser(user.id);
   await clearSessionCookie();
   return NextResponse.json({ ok: true, message: "Đổi mật khẩu thành công. Vui lòng đăng nhập lại." });
 }

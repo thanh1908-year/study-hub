@@ -3,13 +3,15 @@ import { notFound } from "next/navigation";
 import { listProblems, listTheories } from "@/lib/db";
 import { SUBJECTS, type Subject } from "@/lib/types";
 
+export const dynamic = "force-dynamic";
+
 export default async function SubjectPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const subject = SUBJECTS.find((item) => item.id === slug);
   if (!subject) notFound();
 
-  const theories = listTheories(subject.id);
-  const problems = listProblems({ subject: subject.id });
+  const theories = await listTheories(subject.id);
+  const problems = await listProblems({ subject: subject.id });
 
   return (
     <>

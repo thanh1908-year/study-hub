@@ -1,15 +1,16 @@
 import AdminPanel from "@/components/AdminPanel";
 import { requireAdmin } from "@/lib/auth";
-import { countRows, listDocuments, listProblems, listTheories, listUsers } from "@/lib/db";
+import { listDocuments, listProblems, listTheories, listUsers } from "@/lib/db";
 import { llmDescription } from "@/lib/llm";
 import { solverHealth } from "@/lib/solver-client";
-import { isTailnetRequest, requestIp } from "@/lib/tailnet";
+import { adminRequiresTailnet, isTailnetRequest, requestIp } from "@/lib/tailnet";
 
 export const metadata = { title: "Quản trị" };
+export const dynamic = "force-dynamic";
 
 export default async function AdminPage() {
   await requireAdmin();
-  const inTailnet = await isTailnetRequest();
+  const inTailnet = !adminRequiresTailnet() || (await isTailnetRequest());
 
   if (!inTailnet) {
     return (
@@ -24,10 +25,10 @@ export default async function AdminPage() {
 
   return (
     <AdminPanel
-      users={listUsers()}
-      problems={listProblems()}
-      theories={listTheories()}
-      documents={listDocuments()}
+      users={await listUsers()}
+      problems={await listProblems()}
+      theories={await listTheories()}
+      documents={await listDocuments()}
       solver={await solverHealth()}
       llmInfo={await llmDescription()}
       tailnetIp={await requestIp()}

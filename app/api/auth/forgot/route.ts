@@ -9,7 +9,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Dữ liệu không hợp lệ." }, { status: 400 });
   }
   const email = String(body.email ?? "").trim().toLowerCase();
-  const token = createPasswordReset(email);
+  const token = await createPasswordReset(email);
 
   // Chưa cấu hình SMTP: ở môi trường dev trả token để bạn tự kiểm thử luồng đặt lại.
   if (token && process.env.NODE_ENV !== "production") {

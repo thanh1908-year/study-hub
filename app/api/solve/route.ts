@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   }
 
   const problemId = typeof body.problemId === "string" ? body.problemId : undefined;
-  const problem = problemId ? getProblemById(problemId) : null;
+  const problem = problemId ? await getProblemById(problemId) : null;
   const kind = String(body.kind ?? problem?.kind ?? "");
   const data = (body.data && typeof body.data === "object" ? body.data : problem?.data) as Record<string, unknown> | undefined;
 
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
   }
 
   const user = await currentUser();
-  if (user && problem) createAttempt(user.id, problem.id, result.answer, result);
+  if (user && problem) await createAttempt(user.id, problem.id, result.answer, result);
 
   return NextResponse.json({ result });
 }
