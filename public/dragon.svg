@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 648 345" role="img" aria-label="Rồng đỏ">
+  <!--
+    Rồng đỏ vẽ lại từ ảnh tham khảo người dùng gửi: nhìn từ trên xuống,
+    đối xứng qua trục ngang y = 169 (đúng AXIS_V của engine CursorFollower),
+    mũi ở bên trái (u = 0), đuôi nhọn bên phải. Râu do engine vẽ, không vẽ ở đây.
+  -->
+  <defs>
+    <linearGradient id="drgBody" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d9382e"/>
+      <stop offset="0.25" stop-color="#f4564a"/>
+      <stop offset="0.5" stop-color="#ff7d68"/>
+      <stop offset="0.75" stop-color="#f4564a"/>
+      <stop offset="1" stop-color="#d9382e"/>
+    </linearGradient>
+    <linearGradient id="drgHorn" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe9a8"/>
+      <stop offset="1" stop-color="#f0b43c"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Lớp phía sau: gai lưng, sừng, đuôi, 4 chân -->
+  <g stroke="#4c0d0d" stroke-width="4" stroke-linejoin="round">
+    <!-- Gai mai quanh cổ (2 bên) -->
+    <path d="M126 130L154 133L136 106Z" fill="#d9382e"/>
+    <path d="M158 132L188 127L170 100Z" fill="#d9382e"/>
+    <path d="M192 124L222 116L206 92Z" fill="#d9382e"/>
+    <path d="M126 208L154 205L136 232Z" fill="#d9382e"/>
+    <path d="M158 206L188 211L170 238Z" fill="#d9382e"/>
+    <path d="M192 214L222 222L206 246Z" fill="#d9382e"/>
+    <!-- Gai hai bên thân -->
+    <path d="M246 108L276 105L258 80Z" fill="#d9382e"/>
+    <path d="M306 107L336 106L318 80Z" fill="#d9382e"/>
+    <path d="M366 110L396 112L378 84Z" fill="#d9382e"/>
+    <path d="M421 122L451 127L436 100Z" fill="#d9382e"/>
+    <path d="M246 230L276 233L258 258Z" fill="#d9382e"/>
+    <path d="M306 231L336 232L318 258Z" fill="#d9382e"/>
+    <path d="M366 228L396 226L378 254Z" fill="#d9382e"/>
+    <path d="M421 216L451 211L436 238Z" fill="#d9382e"/>
+    <!-- Sừng cong ra sau -->
+    <path d="M82 128C110 112 146 96 178 84C150 104 116 124 90 144Z" fill="url(#drgHorn)"/>
+    <path d="M82 210C110 226 146 242 178 254C150 234 116 214 90 194Z" fill="url(#drgHorn)"/>
+    <!-- Chày đuôi màu vàng -->
+    <path d="M596 152C614 156 632 162 648 169C632 176 614 182 596 186C604 176 604 162 596 152Z" fill="url(#drgHorn)"/>
+  </g>
+
+  <!-- 4 chân có móng đen (vẽ trước thân để gốc chân luồn dưới bụng) -->
+  <g fill="none" stroke-linecap="round">
+    <g stroke="#4c0d0d" stroke-width="30">
+      <path d="M226 120C210 100 192 82 170 66"/>
+      <path d="M226 218C210 238 192 256 170 272"/>
+      <path d="M452 134C474 118 496 98 516 78"/>
+      <path d="M452 204C474 220 496 240 516 260"/>
+    </g>
+    <g stroke="#ef4a3c" stroke-width="21">
+      <path d="M226 120C210 100 192 82 170 66"/>
+      <path d="M226 218C210 238 192 256 170 272"/>
+      <path d="M452 134C474 118 496 98 516 78"/>
+      <path d="M452 204C474 220 496 240 516 260"/>
+    </g>
+  </g>
+  <g fill="#1b1b1b">
+    <!-- móng chân trước trên -->
+    <path d="M170 58L145 57L166 70Z"/>
+    <path d="M172 60L150 48L164 68Z"/>
+    <path d="M174 63L165 40L162 65Z"/>
+    <!-- móng chân trước dưới -->
+    <path d="M170 280L145 281L166 268Z"/>
+    <path d="M172 278L150 290L164 270Z"/>
+    <path d="M174 275L165 298L162 273Z"/>
+    <!-- móng chân sau trên -->
+    <path d="M518 80L538 65L514 68Z"/>
+    <path d="M520 78L533 57L512 70Z"/>
+    <path d="M522 76L525 52L510 72Z"/>
+    <!-- móng chân sau dưới -->
+    <path d="M518 258L538 273L514 270Z"/>
+    <path d="M520 260L533 281L512 268Z"/>
+    <path d="M522 262L525 286L510 266Z"/>
+  </g>
+
+  <!-- Thân -->
+  <path
+    d="M24 152C34 138 52 121 84 119C116 117 141 126 166 131C210 116 250 105 296 105C356 105 420 118 470 133C512 145 552 157 596 165C606 167 614 168 620 169C614 170 606 171 596 173C552 181 512 193 470 205C420 220 356 233 296 233C250 233 210 222 166 207C141 212 116 221 84 219C52 217 34 200 24 186C18 178 18 160 24 152Z"
+    fill="url(#drgBody)" stroke="#4c0d0d" stroke-width="5" stroke-linejoin="round"
+  />
+
+  <!-- Đốm sáng trên đầu -->
+  <ellipse cx="104" cy="169" rx="44" ry="28" fill="#ff9b88" opacity="0.35"/>
+
+  <!-- Vảy segments trên lưng -->
+  <g fill="none" stroke="#a8231b" stroke-width="4" stroke-linecap="round" opacity="0.45">
+    <path d="M250 113Q268 169 250 225"/>
+    <path d="M300 113Q318 169 300 225"/>
+    <path d="M350 114Q368 169 350 224"/>
+    <path d="M400 122Q418 169 400 216"/>
+    <path d="M450 135Q468 169 450 203"/>
+    <path d="M500 149Q516 169 500 189"/>
+  </g>
+
+  <!-- Mắt to viền đen -->
+  <g>
+    <circle cx="64" cy="141" r="16" fill="#ffffff" stroke="#4c0d0d" stroke-width="4"/>
+    <circle cx="67" cy="143" r="8.5" fill="#161616"/>
+    <circle cx="63" cy="138" r="3" fill="#ffffff"/>
+    <circle cx="64" cy="197" r="16" fill="#ffffff" stroke="#4c0d0d" stroke-width="4"/>
+    <circle cx="67" cy="195" r="8.5" fill="#161616"/>
+    <circle cx="63" cy="200" r="3" fill="#ffffff"/>
+  </g>
+
+  <!-- Lỗ mũi -->
+  <circle cx="34" cy="160" r="4.5" fill="#4c0d0d"/>
+  <circle cx="34" cy="178" r="4.5" fill="#4c0d0d"/>
+</svg>

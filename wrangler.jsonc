@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "study-hub",
+  "name": "studyhub-thanh1908",
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-11-27",
   "compatibility_flags": ["nodejs_compat"],
@@ -11,14 +11,14 @@
   "services": [
     {
       "binding": "WORKER_SELF_REFERENCE",
-      "service": "study-hub"
+      "service": "studyhub-thanh1908"
     }
   ],
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "studyhub",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "6fd42d99-212a-4046-8062-116228ad30ef",
       "migrations_dir": "migrations"
     }
   ],

@@ -15,6 +15,8 @@ export const metadata: Metadata = {
 // Đặt theme và trạng thái hiệu ứng mở đầu trước khi React hydrate để không giật lúc tải trang.
 const themeScript = `try{var t=localStorage.getItem('studyhub-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';}document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='dark';}`;
 const introScript = `try{var s=sessionStorage.getItem('studyhub-intro-seen')==='1'||window.matchMedia('(prefers-reduced-motion: reduce)').matches;document.documentElement.dataset.intro=s?'skip':'play';}catch(e){document.documentElement.dataset.intro='play';}`;
+// Đọc loại linh thú theo trỏ chuột đã lưu trước khi hydrate để CursorFollower hiện đúng ngay (không loá).
+const cursorScript = `try{var k=localStorage.getItem('studyhub-cursor');if(k!=='off'&&k!=='dragon')k='whale';document.documentElement.dataset.cursorKind=k;}catch(e){document.documentElement.dataset.cursorKind='whale';}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -22,6 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script dangerouslySetInnerHTML={{ __html: introScript }} />
+        <script dangerouslySetInnerHTML={{ __html: cursorScript }} />
       </head>
       <body>
         <SiteBackground />

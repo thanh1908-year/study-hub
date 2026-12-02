@@ -12,3 +12,9 @@ __pycache__
 .venv
 tsconfig.tsbuildinfo
 AGENTS.md
+
+# Ảnh gốc và script một lần dùng để tạo sprite cursor (không cần cho runtime).
+assets-src/
+check-dragon-alpha.mjs
+inspect-images.mjs
+make-dragon-cursor.mjs

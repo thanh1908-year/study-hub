@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { currentUser } from "@/lib/auth";
 import BrandMark from "./BrandMark";
+import CursorPicker from "./CursorPicker";
 import LogoutButton from "./LogoutButton";
 import NavLinks from "./NavLinks";
 import ThemeToggle from "./ThemeToggle";
@@ -19,6 +20,7 @@ export default async function SiteHeader() {
         </Link>
         <NavLinks isAdmin={user?.role === "admin"} />
         <div className="nav header-actions">
+          <CursorPicker />
           <ThemeToggle />
           {user ? (
             <>

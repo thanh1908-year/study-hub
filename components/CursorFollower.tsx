@@ -1,15 +1,20 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { CURSOR_KIND_EVENT, type CursorKind } from "@/lib/cursor";
 
 /**
- * Spirit-whale cursor — port of the animation behaviour found on thaytung.com.vn,
- * with a whale sprite redrawn locally from reference (the site's robots.txt
- * allows use=reference, not asset reuse).
+ * Linh thú theo trỏ chuột — cá voi và rồng dùng chung một engine mesh:
+ * đầu bám theo trỏ chuột, thân uốn lượn (sin) và đuôi quẫy theo hướng di chuyển.
  *
- * - WebGL mesh + glow shader when a hardware GPU is available.
- * - Canvas2D affine-mesh fallback otherwise, clearing only the previous bbox.
- * - Aggressive velocity-based chasing so the whale actually follows the pointer.
+ * - Cá voi: port trung thành từ thaytung.com.vn, dùng đúng sprite gốc
+ *   `spirit-whale-top.webp` như ảnh tham chiếu.
+ * - Rồng: dùng đúng hình người dùng gửi (`dragon-cursor.png`, nền trắng đã xoá
+ *   bằng make-dragon-cursor.mjs). Ảnh gốc dựng đứng nên paintSprite xoay -90°
+ *   cho đầu về phía mũi mesh (u = 0) và thân trải dọc trục u — hình dạng giữ
+ *   nguyên 100%, chỉ engine tạo chuyển động uốn lượn cho thân.
+ *
+ * WebGL mesh + glow shader khi có GPU thật, Canvas2D affine-mesh khi không có.
  */
 
 const GX = 48;
@@ -182,13 +187,219 @@ function buildWhale(): HTMLCanvasElement {
   return cv;
 }
 
+// Toạ độ rồng — trùng với public/dragon.svg (đối xứng qua trục y = 169).
+const DRAGON_SPIKES = [
+  "M126 130L154 133L136 106Z", "M158 132L188 127L170 100Z", "M192 124L222 116L206 92Z",
+  "M126 208L154 205L136 232Z", "M158 206L188 211L170 238Z", "M192 214L222 222L206 246Z",
+  "M246 108L276 105L258 80Z", "M306 107L336 106L318 80Z", "M366 110L396 112L378 84Z",
+  "M421 122L451 127L436 100Z", "M246 230L276 233L258 258Z", "M306 231L336 232L318 258Z",
+  "M366 228L396 226L378 254Z", "M421 216L451 211L436 238Z",
+];
+const DRAGON_HORNS = [
+  "M82 128C110 112 146 96 178 84C150 104 116 124 90 144Z",
+  "M82 210C110 226 146 242 178 254C150 234 116 214 90 194Z",
+  "M596 152C614 156 632 162 648 169C632 176 614 182 596 186C604 176 604 162 596 152Z",
+];
+const DRAGON_LIMBS = [
+  "M226 120C210 100 192 82 170 66", "M226 218C210 238 192 256 170 272",
+  "M452 134C474 118 496 98 516 78", "M452 204C474 220 496 240 516 260",
+];
+const DRAGON_CLAWS = [
+  "M170 58L145 57L166 70Z", "M172 60L150 48L164 68Z", "M174 63L165 40L162 65Z",
+  "M170 280L145 281L166 268Z", "M172 278L150 290L164 270Z", "M174 275L165 298L162 273Z",
+  "M518 80L538 65L514 68Z", "M520 78L533 57L512 70Z", "M522 76L525 52L510 72Z",
+  "M518 258L538 273L514 270Z", "M520 260L533 281L512 268Z", "M522 262L525 286L510 266Z",
+];
+const DRAGON_BODY =
+  "M24 152C34 138 52 121 84 119C116 117 141 126 166 131C210 116 250 105 296 105" +
+  "C356 105 420 118 470 133C512 145 552 157 596 165C606 167 614 168 620 169" +
+  "C614 170 606 171 596 173C552 181 512 193 470 205C420 220 356 233 296 233" +
+  "C250 233 210 222 166 207C141 212 116 221 84 219C52 217 34 200 24 186" +
+  "C18 178 18 160 24 152Z";
+const DRAGON_SCUTES = [
+  "M250 113Q268 169 250 225", "M300 113Q318 169 300 225", "M350 114Q368 169 350 224",
+  "M400 122Q418 169 400 216", "M450 135Q468 169 450 203", "M500 149Q516 169 500 189",
+];
+
+/** Top-down red dragon: bản vẽ dự phòng khi /dragon.svg không tải được. */
+function buildDragon(): HTMLCanvasElement {
+  const cv = document.createElement("canvas");
+  cv.width = IW;
+  cv.height = IH;
+  const g = cv.getContext("2d")!;
+  g.lineJoin = "round";
+  g.lineCap = "round";
+
+  // Sừng + chày đuôi vàng.
+  const horn = g.createLinearGradient(80, 80, 180, 260);
+  horn.addColorStop(0, "#ffe9a8");
+  horn.addColorStop(1, "#f0b43c");
+  g.fillStyle = horn;
+  g.strokeStyle = "#4c0d0d";
+  g.lineWidth = 4;
+  DRAGON_HORNS.forEach((d) => {
+    const p = new Path2D(d);
+    g.fill(p);
+    g.stroke(p);
+  });
+
+  // Gai mai.
+  g.fillStyle = "#d9382e";
+  DRAGON_SPIKES.forEach((d) => {
+    const p = new Path2D(d);
+    g.fill(p);
+    g.stroke(p);
+  });
+
+  // 4 chân: viền đen rồi ruột đỏ.
+  DRAGON_LIMBS.forEach((d) => {
+    const p = new Path2D(d);
+    g.strokeStyle = "#4c0d0d";
+    g.lineWidth = 30;
+    g.stroke(p);
+    g.strokeStyle = "#ef4a3c";
+    g.lineWidth = 21;
+    g.stroke(p);
+  });
+  g.fillStyle = "#1b1b1b";
+  DRAGON_CLAWS.forEach((d) => g.fill(new Path2D(d)));
+
+  // Thân.
+  const body = g.createLinearGradient(0, 105, 0, 233);
+  body.addColorStop(0, "#d9382e");
+  body.addColorStop(0.25, "#f4564a");
+  body.addColorStop(0.5, "#ff7d68");
+  body.addColorStop(0.75, "#f4564a");
+  body.addColorStop(1, "#d9382e");
+  const bp = new Path2D(DRAGON_BODY);
+  g.fillStyle = body;
+  g.fill(bp);
+  g.strokeStyle = "#4c0d0d";
+  g.lineWidth = 5;
+  g.stroke(bp);
+
+  // Đốm sáng trên đầu + vảy lưng.
+  g.fillStyle = "rgba(255,155,136,.35)";
+  g.beginPath();
+  g.ellipse(104, 169, 44, 28, 0, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = "rgba(168,35,27,.45)";
+  g.lineWidth = 4;
+  DRAGON_SCUTES.forEach((d) => g.stroke(new Path2D(d)));
+
+  // Mắt to viền đen + lỗ mũi.
+  [141, 197].forEach((y) => {
+    g.beginPath();
+    g.arc(64, y, 16, 0, Math.PI * 2);
+    g.fillStyle = "#ffffff";
+    g.fill();
+    g.strokeStyle = "#4c0d0d";
+    g.lineWidth = 4;
+    g.stroke();
+    g.beginPath();
+    g.arc(67, y < 169 ? y + 2 : y - 2, 8.5, 0, Math.PI * 2);
+    g.fillStyle = "#161616";
+    g.fill();
+    g.beginPath();
+    g.arc(63, y < 169 ? y - 3 : y + 3, 3, 0, Math.PI * 2);
+    g.fillStyle = "#ffffff";
+    g.fill();
+  });
+  g.fillStyle = "#4c0d0d";
+  [160, 178].forEach((y) => {
+    g.beginPath();
+    g.arc(34, y, 4.5, 0, Math.PI * 2);
+    g.fill();
+  });
+
+  return cv;
+}
+
+type SpriteKind = Exclude<CursorKind, "off">;
+
+interface CursorSpec {
+  /** Sprite thật trong public; nếu lỗi thì dùng bản vẽ dự phòng. */
+  sprite: string;
+  /** Vùng vẽ thật trong ảnh gốc — cần khi sprite dựng đứng (đầu hướng lên trên). */
+  spriteBox?: { x: number; y: number; w: number; h: number };
+  build: () => HTMLCanvasElement;
+  /** Màu mực phủ toàn sprite ở theme sáng (chế độ bóng đổ). */
+  ink: string;
+  /** 3 stop gradient cho bản mực theme sáng (mặc định: gradient xanh biển). */
+  inkGrad?: [string, string, string];
+  /** Màu sợi râu theo theme: chế độ tối / chế độ sáng. */
+  whisker: { dark: string; light: string };
+  /** Màu hạt sáng quanh thân theo theme: chế độ tối / chế độ sáng. */
+  mote: { dark: string; light: string };
+  /** Chiều rộng hiển thị (px) trên màn hình rộng. */
+  width: number;
+  /** Phần sprite thật chiếm trên trục u (mặc định 1). Ảnh dựng đứng chỉ vừa chiều cao nên phần thân nhìn thấy ngắn hơn — nén thang sóng về [0,1] để uốn lượn bằng con cá. */
+  waveSpan?: number;
+  /** mixBlendMode khi theme tối — hình đặc (rồng) giữ "normal" để nét đen không bị bật sáng. */
+  blendDark?: string;
+}
+
+/**
+ * Vùng vẽ thật của `dragon-cursor.png` (ảnh gốc 735×1057, nền trắng đã được
+ * xoá thành trong suốt). Dùng source-rect này khi drawImage để rồng vừa khung
+ * mà không phải cắt/sửa file ảnh.
+ */
+const DRAGON_BOX = { x: 61, y: 170, w: 613, h: 740 };
+
+const SPECS: Record<SpriteKind, CursorSpec> = {
+  whale: {
+    // Đúng asset gốc của thaytung.com.vn — đây là hình con cá trong ảnh tham chiếu.
+    sprite: "/spirit-whale-top.webp",
+    build: buildWhale,
+    ink: "rgb(28,78,168)",
+    inkGrad: ["#1e4fa8", "#3b82f6", "#1e3a8a"],
+    whisker: { dark: "160,198,240", light: "28,78,168" },
+    mote: { dark: "225,238,255", light: "30,80,170" },
+    width: 175,
+  },
+  dragon: {
+    // Đúng hình người dùng gửi (nền trắng đã xoá), dựng đứng như ảnh gốc;
+    // paintSprite xoay -90° để đầu về phía mũi mesh.
+    sprite: "/dragon-cursor.png",
+    spriteBox: DRAGON_BOX,
+    build: buildDragon,
+    ink: "rgb(198,44,36)",
+    inkGrad: ["#7f1410", "#d6452f", "#5e0d0a"],
+    whisker: { dark: "255,186,140", light: "176,36,28" },
+    mote: { dark: "255,224,190", light: "200,70,30" },
+    // Mesh dài hơn cá voi một chút vì thân rồng ngắn hơn chiều rộng ảnh gốc.
+    width: 250,
+    // Thật: 740 × (345/613) ≈ 416px trên canvas 648 → 0.643 trục u.
+    waveSpan: 0.643,
+    // Rồng là hình đặc nét đen: không dùng blend screen (nét đen sẽ biến mất).
+    blendDark: "normal",
+  },
+};
+
 export default function CursorFollower() {
   const auraRef = useRef<HTMLSpanElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const underRef = useRef<HTMLCanvasElement>(null);
   const overRef = useRef<HTMLCanvasElement>(null);
+  // null = chưa đồng bộ với data-cursor-kind, tránh loá cá voi khi người dùng chọn rồng/tắt.
+  const [kind, setKind] = useState<CursorKind | null>(null);
+
+  // Đọc loại cursor mà script trong <head> đã đặt từ localStorage + nghe sự kiện đổi loại.
+  useEffect(() => {
+    const sync = () => {
+      const raw = document.documentElement.dataset.cursorKind;
+      setKind(raw === "dragon" || raw === "off" ? raw : "whale");
+    };
+    sync();
+    window.addEventListener(CURSOR_KIND_EVENT, sync);
+    return () => window.removeEventListener(CURSOR_KIND_EVENT, sync);
+  }, []);
 
   useEffect(() => {
+    if (!kind || kind === "off") return;
+    const spec = SPECS[kind];
+    // Phần sprite thật chiếm trên trục u (rồng ~0.64): nén thang sóng cho khớp.
+    const span = spec.waveSpan ?? 1;
     if (
       window.matchMedia("(hover: none), (pointer: coarse)").matches ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -202,8 +413,8 @@ export default function CursorFollower() {
     const over = overRef.current;
     if (!aura || !canvas || !under || !over) return;
 
-    // Canvas cá: để trống lúc đầu, sẽ gắn ảnh thật spirit-whale.svg khi tải xong;
-    // nếu ảnh lỗi mới vẽ lại hình cá thủ công làm dự phòng.
+    // Canvas linh thú: để trống lúc đầu, sẽ gắn sprite thật khi tải xong;
+    // nếu ảnh lỗi mới vẽ lại hình thủ công làm dự phòng.
     const sprite = document.createElement("canvas");
     sprite.width = IW;
     sprite.height = IH;
@@ -217,8 +428,15 @@ export default function CursorFollower() {
       ic.globalCompositeOperation = "source-over";
       ic.clearRect(0, 0, IW, IH);
       ic.drawImage(sprite, 0, 0);
+      // Giữ chi tiết thân thay vì tô phẳng một màu: gradient theo màu mực của
+      // từng linh thú (cá voi xanh biển, rồng đỏ) cho bản "mực" ở theme sáng.
+      const stops = spec.inkGrad ?? ["#1e4fa8", "#3b82f6", "#1e3a8a"];
+      const inkGrad = ic.createLinearGradient(0, 0, IW, IH);
+      inkGrad.addColorStop(0, stops[0]);
+      inkGrad.addColorStop(0.5, stops[1]);
+      inkGrad.addColorStop(1, stops[2]);
       ic.globalCompositeOperation = "source-in";
-      ic.fillStyle = "rgb(28,78,168)";
+      ic.fillStyle = inkGrad;
       ic.fillRect(0, 0, IW, IH);
       ic.globalCompositeOperation = "source-over";
     }
@@ -333,11 +551,25 @@ export default function CursorFollower() {
       gl.useProgram(prog);
     }
 
-    // Nạp ảnh cá thật (SVG vector có sẵn trong public); nếu lỗi thì vẽ lại hình cá thủ công. Canvas2D chỉ cần
+    // Nạp sprite thật (asset trong public); nếu lỗi thì vẽ lại hình dự phòng bằng Canvas. Canvas2D chỉ cần
     // vẽ lại sprite, WebGL thì phải nạp lại texture.
-    function paintSprite(src: HTMLCanvasElement | HTMLImageElement) {
+    function paintSprite(src: HTMLCanvasElement | HTMLImageElement, fromAsset = false) {
       spriteCtx.clearRect(0, 0, IW, IH);
-      spriteCtx.drawImage(src, 0, 0, IW, IH);
+      const box = fromAsset ? spec.spriteBox : undefined;
+      if (box) {
+        // Ảnh dựng đứng (rồng): xoay -90° để đầu về phía mũi mesh (u = 0) và
+        // thân trải dọc trục u. Scale đều nên hình dạng giữ nguyên 100%.
+        const s = Math.min(IW / box.h, IH / box.w);
+        const ch = box.w * s;
+        spriteCtx.save();
+        spriteCtx.translate(0, (IH + ch) / 2);
+        spriteCtx.scale(s, s);
+        spriteCtx.rotate(-Math.PI / 2);
+        spriteCtx.drawImage(src, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
+        spriteCtx.restore();
+      } else {
+        spriteCtx.drawImage(src, 0, 0, IW, IH);
+      }
       rebuildInk();
       if (gl && texGlow && texInk) {
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -347,10 +579,10 @@ export default function CursorFollower() {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, inkCanvas);
       }
     }
-    const fishImg = new Image();
-    fishImg.onload = () => paintSprite(fishImg);
-    fishImg.onerror = () => paintSprite(buildWhale());
-    fishImg.src = "/spirit-whale.svg";
+    const spriteImg = new Image();
+    spriteImg.onload = () => paintSprite(spriteImg, true);
+    spriteImg.onerror = () => paintSprite(spec.build(), false);
+    spriteImg.src = spec.sprite;
 
     let W = 0;
     let H = 0;
@@ -377,13 +609,13 @@ export default function CursorFollower() {
       if (ctx2) ctx2.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (uc) uc.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (fc) fc.setTransform(dpr, 0, 0, dpr, 0, 0);
-      k = Math.max(0.6, Math.min(1, W / 1300)) * 145 / IW;
+      k = Math.max(0.6, Math.min(1, W / 1300)) * spec.width / IW;
     }
     resize();
 
     function readTheme() {
       dark = document.documentElement.dataset.theme !== "light";
-      const mode = dark && !low ? "screen" : "normal";
+      const mode = dark && !low ? (spec.blendDark ?? "screen") : "normal";
       canvas!.style.mixBlendMode = mode;
       under!.style.mixBlendMode = mode;
       over!.style.mixBlendMode = mode;
@@ -636,20 +868,23 @@ export default function CursorFollower() {
       const squash = 1 - 0.28 * Math.abs(roll);
       for (let j = 0; j <= GX; j += 1) {
         const u = j / GX;
+        // Sprite thật có thể chỉ chiếm một phần trục u (rồng ~0.64): nén thang
+        // u về [0,1] để phần thân nhìn thấy uốn lượn đúng bằng con cá.
+        const ue = Math.min(1, u / span);
         const ca = Math.cos(spineA[j]);
         const sa = Math.sin(spineA[j]);
         const nx = Math.sin(spineA[j]);
         const ny = -Math.cos(spineA[j]);
-        const lat = amp * Math.pow(u, 2.2) * Math.sin(phase - u * 3.6);
-        const finU = Math.max(0, 1 - Math.abs(u - 0.33) / 0.14);
+        const lat = amp * Math.pow(ue, 2.2) * Math.sin(phase - ue * 3.6);
+        const finU = Math.max(0, 1 - Math.abs(ue - 0.33) / 0.14);
         for (let yy = 0; yy <= GY; yy += 1) {
           const v = yy / GY;
           let off = (v - AXIS_V) * IH * k;
           const side = Math.abs(v - AXIS_V);
           const fin = finU * Math.max(0, (side - 0.12) / 0.38);
           off *= squash * (1 + 0.22 * fin * Math.sin(phase * 0.8));
-          const tend = Math.max(0, (u - 0.45) / 0.55) * Math.min(1, side / 0.12);
-          const wob = tend * 2.2 * Math.sin(T * 1.5 - u * 9 + v * 6);
+          const tend = Math.max(0, (ue - 0.45) / 0.55) * Math.min(1, side / 0.12);
+          const wob = tend * 2.2 * Math.sin(T * 1.5 - ue * 9 + v * 6);
           const o = (yy * (GX + 1) + j) * 2;
           xy[o] = spineX[j] + nx * (off + lat + wob) - ca * tend * 1.2 * Math.sin(T * 1.2 + v * 7);
           xy[o + 1] = spineY[j] + ny * (off + lat + wob) - sa * tend * 1.2 * Math.sin(T * 1.2 + v * 7);
@@ -685,7 +920,7 @@ export default function CursorFollower() {
 
       const count = (0.6 + Math.min(8, speedSmooth * 0.4)) * (low ? 0.4 : 1);
       for (let e = 0; e < count * f; e += 1) {
-        const ju = Math.min(GX, Math.round((0.2 + Math.pow(Math.random(), 0.6) * 0.8) * GX));
+        const ju = Math.min(GX, Math.round((0.2 + Math.pow(Math.random(), 0.6) * 0.8) * span * GX));
         const vv = (Math.random() - 0.5) * 0.5 * IH * k;
         emit(
           spineX[ju] + Math.sin(spineA[ju]) * vv,
@@ -867,7 +1102,7 @@ export default function CursorFollower() {
 
       if (uc) {
         uc.lineCap = "butt";
-        const wc = dark ? "160,198,240" : "28,78,168";
+        const wc = dark ? spec.whisker.dark : spec.whisker.light;
         whiskers.forEach((wk) => {
           const p = wk.p;
           const n = p.length;
@@ -902,7 +1137,7 @@ export default function CursorFollower() {
 
       if (fc) {
         fc.globalCompositeOperation = dark ? "lighter" : "source-over";
-        const rgb = dark ? "225,238,255" : "30,80,170";
+        const rgb = dark ? spec.mote.dark : spec.mote.light;
         motes.forEach((m) => {
           const tw = 0.55 + 0.45 * Math.sin(T * 9 + m.seed);
           const al = m.life * tw * (dark ? 0.85 : 0.7);
@@ -962,10 +1197,13 @@ export default function CursorFollower() {
       document.removeEventListener("visibilitychange", handleVisibility);
       handleLeave();
     };
-  }, []);
+  }, [kind]);
+
+  // Chưa đồng bộ xong hoặc người dùng tắt cursor: không render gì cả.
+  if (kind === null || kind === "off") return null;
 
   return (
-    <div className="cursor-follower" aria-hidden="true">
+    <div className="cursor-follower" key={kind} aria-hidden="true">
       <canvas className="whale-layer" ref={underRef} />
       <canvas className="whale-canvas" ref={canvasRef} />
       <canvas className="whale-layer" ref={overRef} />
