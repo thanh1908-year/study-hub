@@ -1,5 +1,5 @@
 /**
- * Avatar dùng chung cho header, intro, 404 và icon.
+ * Avatar dùng chung cho header, 404 và icon.
  * Sách mở + đường biểu diễn ba môn, đặt trong “màn hình” kính tối có viền gradient
  * nên vẫn rõ ở 36px và đẹp ở 84px. Màu lấy từ token CSS theo từng theme.
  */

@@ -7,7 +7,6 @@ import type { Problem } from "@/lib/types";
 import {
   DURATION_MINUTES,
   EXAM_NAME,
-  PART_POINTS,
   PART_ROMAN,
   SUBJECT_NAME,
   answerLetter,
@@ -19,6 +18,8 @@ import {
   partCounts,
   partDescription,
   partRange,
+  part2Credit,
+  partScores,
   sourcedSchoolLine,
   totalScore,
   type Verdict,
@@ -67,7 +68,7 @@ function dsLabel(picked: Array<Verdict | null>): string {
 
 /**
  * Bài thi trực tuyến: đếm giờ, chọn đáp án cả ba phần, lưu cục bộ,
- * nộp bài rồi chấm theo thang 3 + 2 + 2 và đối chiếu lời giải.
+ * nộp bài rồi chấm theo thang 10 (3 + 4 + 3) và đối chiếu lời giải.
  */
 export default function ExamRunner({ tag, year, subject, code, source, sourceUrl, problems }: Props) {
   const official = isOfficialExamTag(tag);
@@ -188,7 +189,7 @@ export default function ExamRunner({ tag, year, subject, code, source, sourceUrl
   // Chấm điểm khi đã nộp.
   const result = useMemo(() => {
     if (!submitted) return null;
-    const rightPerPart = [0, 0, 0];
+    const earnedPerPart = [0, 0, 0];
     const detail = new Map<string, { ok: boolean; right?: number }>();
     for (const problem of problems) {
       const part = problem.part ?? 1;
@@ -196,18 +197,24 @@ export default function ExamRunner({ tag, year, subject, code, source, sourceUrl
         const picked = answers.ds[problem.id] ?? [null, null, null, null];
         const graded = gradePart2(problem, picked);
         detail.set(problem.id, { ok: graded.correct, right: graded.right });
-        if (graded.correct) rightPerPart[1] += 1;
+        // Cộng điểm từng ý đúng, không chỉ câu đúng trọn.
+        earnedPerPart[1] += part2Credit(graded.right);
       } else if (part === 3) {
         const ok = gradePart3(problem, answers.fill[problem.id] ?? "");
         detail.set(problem.id, { ok });
-        if (ok) rightPerPart[2] += 1;
+        if (ok) earnedPerPart[2] += 1;
       } else {
         const ok = gradePart1(problem, answers.choice[problem.id] ?? null);
         detail.set(problem.id, { ok });
-        if (ok) rightPerPart[0] += 1;
+        if (ok) earnedPerPart[0] += 1;
       }
     }
-    return { rightPerPart, detail, score: totalScore(rightPerPart, counts) };
+    return {
+      earnedPerPart,
+      detail,
+      scores: partScores(earnedPerPart, counts),
+      score: totalScore(earnedPerPart, counts),
+    };
   }, [submitted, answers, problems, counts]);
 
   const scrollToQuestion = (id: string) => {
@@ -217,7 +224,8 @@ export default function ExamRunner({ tag, year, subject, code, source, sourceUrl
   const renderQuestion = (problem: Problem, localIndex: number) => {
     const part = problem.part ?? 1;
     const graded = result?.detail.get(problem.id);
-    const stateClass = result ? (graded?.ok ? " ok" : " bad") : "";
+    const partial = Boolean(result && part === 2 && graded && !graded.ok && (graded.right ?? 0) > 0);
+    const stateClass = result ? (graded?.ok ? " ok" : partial ? " partial" : " bad") : "";
     return (
       <section className={`runner-question${stateClass}`} id={`cau-${problem.id}`} key={problem.id}>
         <div className="exam-question-head">
@@ -228,9 +236,15 @@ export default function ExamRunner({ tag, year, subject, code, source, sourceUrl
           {!submitted && !isAnswered(problem) && <span className="badge warn">Chưa trả lời</span>}
           {result && (
             graded?.ok ? (
-              <span className="badge ok">✓ Đúng{part === 2 ? ` (${graded.right}/4 ý)` : ""}</span>
+              <span className="badge ok">
+                ✓ Đúng{part === 2 ? ` (4/4 ý · ${part2Credit(4)}đ)` : ""}
+              </span>
+            ) : partial ? (
+              <span className="badge warn">
+                ◐ Đúng {graded?.right ?? 0}/4 ý · {part2Credit(graded?.right ?? 0)}đ
+              </span>
             ) : (
-              <span className="badge bad">✗ Sai{part === 2 ? ` (${graded?.right ?? 0}/4 ý)` : ""}</span>
+              <span className="badge bad">✗ Sai{part === 2 ? ` (0/4 ý)` : ""}</span>
             )
           )}
         </div>
@@ -394,7 +408,7 @@ export default function ExamRunner({ tag, year, subject, code, source, sourceUrl
         </div>
         <div className="exam-paper-meta">
           <span className="badge">{problems.length} câu ({counts.join(" + ")})</span>
-          <span className="badge">Thang điểm 7 (3 + 2 + 2)</span>
+          <span className="badge">Thang điểm 10 (3 + 4 + 3)</span>
           <Link href={`/problems`} className="btn btn-sm">Về ngân hàng đề</Link>
         </div>
       </header>
@@ -421,19 +435,25 @@ export default function ExamRunner({ tag, year, subject, code, source, sourceUrl
         <div className="runner-result">
           <div className="runner-score">
             <strong>{result.score}</strong>
-            <span>/ 7 điểm</span>
+            <span>/ 10 điểm</span>
           </div>
           <div className="runner-score-parts">
             {[0, 1, 2].map((index) =>
               counts[index] > 0 ? (
                 <span className="badge" key={index}>
-                  Phần {PART_ROMAN[index]}: {result.rightPerPart[index]}/{counts[index]} câu ·{" "}
-                  {Math.round((result.rightPerPart[index] / counts[index]) * PART_POINTS[index] * 100) / 100}đ
+                  Phần {PART_ROMAN[index]}:{" "}
+                  {index === 1
+                    ? `${Math.round(result.earnedPerPart[index] * 100) / 100}/${counts[index]} điểm ý`
+                    : `${result.earnedPerPart[index]}/${counts[index]} câu`}{" "}
+                  · {Math.round(result.scores[index] * 100) / 100}đ
                 </span>
               ) : null,
             )}
           </div>
-          <p className="form-note">Điều hướng nhanh bằng bảng số câu; mỗi câu đã đúng/sai đều có đáp án và lời giải chi tiết.</p>
+          <p className="form-note">
+            Phần II cộng điểm theo số ý đúng: 1 ý 0,1 · 2 ý 0,25 · 3 ý 0,5 · trọn 4 ý 1,0 điểm/câu. Mỗi câu đã
+            đúng/sai đều có đáp án và lời giải chi tiết.
+          </p>
         </div>
       )}
 
@@ -455,7 +475,9 @@ export default function ExamRunner({ tag, year, subject, code, source, sourceUrl
                       const cls = result
                         ? graded?.ok
                           ? " ok"
-                          : " bad"
+                          : item.part === 2 && (graded?.right ?? 0) > 0
+                            ? " partial"
+                            : " bad"
                         : isAnswered(item)
                           ? " on"
                           : "";
@@ -488,8 +510,8 @@ export default function ExamRunner({ tag, year, subject, code, source, sourceUrl
                   : "Thi thử Format mới."}
             </strong>{" "}
             Đếm giờ tự
-            động ({durationMinutes} phút), trả lời cả ba phần rồi bấm “Nộp bài”; hệ thống chấm theo thang 3 + 2 + 2
-            và đối chiếu lời giải. Tiến trình được lưu trên máy này.{" "}
+            động ({durationMinutes} phút), trả lời cả ba phần rồi bấm “Nộp bài”; hệ thống chấm theo thang 10
+            (3 + 4 + 3) và đối chiếu lời giải. Tiến trình được lưu trên máy này.{" "}
             {official && (
               <>
                 Đáp án/lời giải trích từ phần hướng dẫn giải do AI Gemini Pro thực hiện (bản nhập, cần kiểm chứng).{" "}

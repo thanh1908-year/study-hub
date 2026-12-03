@@ -332,6 +332,100 @@ export function renderMathText(text: string): string {
     });
 }
 
+/** Tách một hàng dữ liệu dạng "Nhãn | giá trị | ..." (chỉ nhận pipe có khoảng trắng). */
+function parsePipeRow(line: string): string[] | null {
+  if (/[<>]/.test(line) || !/\s\|\s/.test(line)) return null;
+  const cells = line.split(/\s*\|\s*/).map((cell) => cell.trim());
+  if (cells.length < 2 || cells.some((cell) => cell.length === 0)) return null;
+  return cells;
+}
+
+function isFrequencyLabel(label: string): boolean {
+  return /^(?:số|tần số|tần suất)(?:\s|:|$)/i.test(label.trim());
+}
+
+/** Tách "Nhóm: [10; 20)" thành nhãn + giá trị đầu tiên khi cả khối viết dính kiểu này. */
+function splitLabelCell(cell: string): [string, string] | null {
+  const match = /^([^:]{1,40}?):\s*(.+)$/.exec(cell);
+  if (!match || /\d/.test(match[1])) return null;
+  return [match[1].trim(), match[2].trim()];
+}
+
+function toNumber(value: string): number {
+  const parsed = Number(value.replace(/[^\d,.-]/g, "").replace(",", "."));
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
+}
+
+/**
+ * Bảng số liệu nhập tay dạng pipe ("Nhóm | [10;20) | ..." rồi "Số học sinh | 4 | ...")
+ * được dựng thành bảng HTML, kèm thanh trực quan cho hàng tần số để dễ so sánh
+ * phân bố thay vì phải đọc một chuỗi số ngăn bằng dấu gạch.
+ */
+function renderPipeTable(rows: string[][]): string {
+  const head = rows[0];
+  const body = rows.slice(1);
+  const headHtml = head.map((cell) => `<th scope="col">${cell}</th>`).join("");
+  const bodyHtml = body
+    .map((row) => {
+      const frequency = isFrequencyLabel(row[0]);
+      const values = frequency ? row.slice(1).map(toNumber) : [];
+      const max = frequency ? Math.max(...values.filter((value) => Number.isFinite(value)), 0) : 0;
+      const cells = row
+        .map((cell, index) => {
+          if (index === 0) return `<th scope="row">${cell}</th>`;
+          const value = values[index - 1];
+          if (frequency && Number.isFinite(value) && max > 0) {
+            const width = Math.max(6, Math.round((value / max) * 100));
+            return `<td><span class="data-value">${cell}</span><span class="data-bar" aria-hidden="true"><i style="width:${width}%"></i></span></td>`;
+          }
+          return `<td>${cell}</td>`;
+        })
+        .join("");
+      return `<tr>${cells}</tr>`;
+    })
+    .join("");
+  return `<div class="exam-table-wrap"><table class="exam-data-table exam-data-table--plain"><thead><tr>${headHtml}</tr></thead><tbody>${bodyHtml}</tbody></table></div>`;
+}
+
+/** Biến các khối dòng pipe liền nhau thành bảng số liệu trực quan. */
+export function expandPlainDataTables(html: string): string {
+  const lines = html.split("\n");
+  const output: string[] = [];
+  for (let index = 0; index < lines.length; ) {
+    const first = parsePipeRow(lines[index]);
+    if (!first) {
+      output.push(lines[index]);
+      index += 1;
+      continue;
+    }
+    const rows = [first];
+    let next = index + 1;
+    while (next < lines.length) {
+      const row = parsePipeRow(lines[next]);
+      if (!row || row.length !== first.length) break;
+      rows.push(row);
+      next += 1;
+    }
+    if (rows.length >= 2) {
+      // Một số bảng nhập kiểu "Nhóm: [10; 20) | ..." / "Số học sinh: 4 | ...":
+      // tách nhãn và giá trị đầu để cột không bị lệch.
+      const splitRows = rows.map((row) => splitLabelCell(row[0]));
+      if (splitRows.every((split) => split !== null)) {
+        rows.forEach((row, rowIndex) => {
+          const split = splitRows[rowIndex]!;
+          row.splice(0, 1, split[0], split[1]);
+        });
+      }
+      output.push(renderPipeTable(rows));
+      index = next;
+    } else {
+      output.push(lines[index]);
+      index += 1;
+    }
+  }
+  return output.join("\n");
+}
+
 /**
  * Nội dung đề đã được nhập sẵn dưới dạng HTML + $...$: giữ nguyên bảng, hình,
  * danh sách và chỉ đổi công thức sang KaTeX. Xuống dòng trong đề được đổi thành <br>,
@@ -341,11 +435,12 @@ export function renderProblemHtml(html: string): string {
   const normalized = html
     .replace(/\r\n?/g, "\n")
     .replace(/[ \t]+\n/g, "\n")
-    .replace(/\n[ \t]+/g, "\n")
-    .replace(/\n+(?=<(?:table|figure|ul|ol)\b)/g, "")
-    .replace(/(<\/(?:table|figure|ul|ol)>)\n+/g, "$1")
+    .replace(/\n[ \t]+/g, "\n");
+  const withTables = expandPlainDataTables(normalized)
+    .replace(/\n+(?=<(?:table|figure|ul|ol|div)\b)/g, "")
+    .replace(/(<\/(?:table|figure|ul|ol|div)>)\n+/g, "$1")
     .replace(/\n+/g, "<br>");
-  return renderMathHtml(normalized);
+  return renderMathHtml(withTables);
 }
 
 /** Lời giải bản nhập: escape an toàn, in đậm **...**, rồi render công thức. */

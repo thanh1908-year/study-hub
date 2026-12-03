@@ -109,8 +109,9 @@ Muốn nhập nội dung từ file SQLite cũ: chạy `node scripts/export-d1-co
 ### Giao diện & trải nghiệm
 
 - Nút **sáng/tối** ở đầu trang đổi theme và lưu vào `localStorage`; lần đầu tự theo `prefers-color-scheme`. Script nhúng trong `<head>` áp dụng theme trước khi React tải để không chớp màn hình.
-- Màn hình mở đầu (vòng quỹ đạo + ba môn hội tụ) chỉ hiện **một lần cho mỗi phiên tab**, có nút **Bỏ qua** và tự tắt sau khoảng 1,7 giây.
-- Khi hệ thống bật `prefers-reduced-motion: reduce`, màn hình mở đầu bị bỏ qua và mọi animation/fade được tắt.
+- Trang chủ dựng hero bằng hai cursor bay lượn và reveal từng phần tử (không overlay/iframe), chỉ chạy **một lần cho mỗi phiên tab**, có nút **Bỏ qua**, fade-out và chốt an toàn khoảng 9 giây.
+- Khi hệ thống bật `prefers-reduced-motion: reduce`, hiệu ứng mở đầu bị bỏ qua và mọi animation/fade được tắt.
+- Bài thi trực tuyến chấm đủ ba phần rồi quy về **thang 10** theo trọng số 3 + 4 + 3; Phần II cộng điểm theo số ý đúng (1 ý 0,1 · 2 ý 0,25 · 3 ý 0,5 · 4 ý 1,0 điểm/câu).
 
 ### Đăng nhập admin lần đầu
 

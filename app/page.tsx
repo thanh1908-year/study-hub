@@ -1,4 +1,5 @@
 import Link from "next/link";
+import OpeningBuild from "@/components/OpeningBuild";
 
 export default function HomePage() {
   return (
@@ -6,25 +7,34 @@ export default function HomePage() {
       <section className="hero">
         <div className="hero-grid">
           <div className="hero-copy">
-            <span className="eyebrow">Toán · Lý · Tin học lớp 12</span>
-            <h1>Ôn thi THPT quốc gia <span>gọn, đúng, có kiểm chứng</span></h1>
-            <p className="lead">
+            <span className="hero-kicker" data-open-seq data-open="type" data-open-lane="a">
+              Toán · Lý · Tin học lớp 12
+            </span>
+            <h1 className="hero-title">
+              <span className="hero-title-line" data-open-seq data-open="type" data-open-lane="a">
+                Ôn thi THPT quốc gia
+              </span>
+              <span className="hero-title-line hero-title-accent" data-open-seq data-open="type" data-open-lane="a">
+                gọn, đúng, có kiểm chứng
+              </span>
+            </h1>
+            <p className="lead" data-open-seq data-open="type" data-open-lane="a">
               Lý thuyết Kết nối tri thức được biên soạn lại, ngân hàng đề theo từng năm và công cụ giải đề từ tệp
               — tất cả trong một không gian tối giản.
             </p>
-            <div className="hero-actions">
-              <Link href="/solve" className="btn btn-primary">Giải đề từ tệp</Link>
-              <Link href="/library" className="btn">Xem lý thuyết</Link>
-              <Link href="/problems" className="btn">Ngân hàng đề</Link>
+            <div className="hero-actions" data-open-seq data-open="block" data-open-lane="b">
+              <Link href="/solve" className="btn btn-primary" data-cursor-label="Giải đề">Giải đề từ tệp</Link>
+              <Link href="/library" className="btn" data-cursor-label="Lý thuyết">Xem lý thuyết</Link>
+              <Link href="/problems" className="btn" data-cursor-label="Ngân hàng">Ngân hàng đề</Link>
             </div>
-            <div className="hero-proof">
+            <div className="hero-proof" data-open-seq data-open="block" data-open-lane="b">
               <span><strong>21</strong> bài lý thuyết KNTT</span>
               <span><strong>2021–26</strong> đề mô phỏng theo năm</span>
               <span><strong>CAS</strong> đối chiếu đáp án</span>
             </div>
           </div>
 
-          <div className="hero-visual" aria-hidden="true">
+          <div className="hero-visual" aria-hidden="true" data-open-seq data-open="block" data-open-lane="b">
             <div className="visual-orbit">
               <span className="visual-ring" />
               <span className="visual-chip chip-toan">Toán</span>
@@ -38,6 +48,7 @@ export default function HomePage() {
             </div>
           </div>
         </div>
+        <OpeningBuild />
       </section>
 
       <section className="section quick-section">

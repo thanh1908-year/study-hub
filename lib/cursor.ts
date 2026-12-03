@@ -4,7 +4,7 @@
  * và báo qua CustomEvent để CursorFollower / CursorPicker tự cập nhật.
  */
 
-export type CursorKind = "off" | "whale" | "dragon";
+export type CursorKind = "off" | "whale" | "dragon" | "target";
 
 export const CURSOR_STORAGE_KEY = "studyhub-cursor";
 /** Tên sự kiện window báo loại cursor vừa đổi (detail: CursorKind). */
@@ -13,12 +13,13 @@ export const CURSOR_KIND_EVENT = "studyhub:cursor-kind";
 export const CURSOR_KINDS: { kind: CursorKind; label: string; icon: string }[] = [
   { kind: "whale", label: "Cá voi", icon: "🐋" },
   { kind: "dragon", label: "Rồng", icon: "🐉" },
+  { kind: "target", label: "Target", icon: "🎯" },
   { kind: "off", label: "Tắt", icon: "✕" },
 ];
 
 /** Chuỗi giá trị trong localStorage / data-cursor-kind → CursorKind (mặc định: cá voi). */
 export function normalizeCursorKind(value: string | null | undefined): CursorKind {
-  return value === "off" || value === "dragon" ? value : "whale";
+  return value === "off" || value === "dragon" || value === "target" ? value : "whale";
 }
 
 /** Đọc loại cursor đã lưu. Chỉ gọi phía client (script head cũng dùng chung giá trị). */

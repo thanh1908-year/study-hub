@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CURSOR_KIND_EVENT, type CursorKind } from "@/lib/cursor";
+import TargetCursor from "./TargetCursor";
 
 /**
  * Linh thú theo trỏ chuột — cá voi và rồng dùng chung một engine mesh:
  * đầu bám theo trỏ chuột, thân uốn lượn (sin) và đuôi quẫy theo hướng di chuyển.
  *
- * - Cá voi: port trung thành từ thaytung.com.vn, dùng đúng sprite gốc
- *   `spirit-whale-top.webp` như ảnh tham chiếu.
+ * - Cá voi: port trung thành từ `spirit-whale-cursor.js` trong spirit-cursor-demo
+ *   (cả shader trộn 2 texture), dùng đúng sprite gốc `spirit-whale-top.webp`.
  * - Rồng: dùng đúng hình người dùng gửi (`dragon-cursor.png`, nền trắng đã xoá
  *   bằng make-dragon-cursor.mjs). Ảnh gốc dựng đứng nên paintSprite xoay -90°
  *   cho đầu về phía mũi mesh (u = 0) và thân trải dọc trục u — hình dạng giữ
@@ -37,20 +38,26 @@ const VERTEX_SHADER = [
   "}",
 ].join("\n");
 
+// Shader port từ spirit-whale-cursor.js (demo): hai bản đồ texture — phát sáng
+// (đơn vị 0) và mực (đơn vị 1) — trộn theo u_mix (0 = nền tối, 1 = nền sáng).
 const FRAGMENT_SHADER = [
   "precision mediump float;",
-  "uniform sampler2D u_tex;",
-  "uniform float u_ft, u_glow, u_roll, u_shadow;",
+  "uniform sampler2D u_tex, u_tex2;",
+  "uniform float u_ft, u_roll, u_shadow, u_mix;",
   "varying vec2 v_uv;",
   "void main() {",
   "  vec2 uv = v_uv;",
+  // gợn như nhìn qua làn nước
   "  uv += vec2(sin(uv.y * 34.0 + u_ft * 2.1), sin(uv.x * 28.0 - u_ft * 1.6)) * 0.0018 * (0.3 + 0.7 * uv.x);",
-  "  vec4 c = texture2D(u_tex, uv);",
-  "  if (u_shadow > 0.5) { gl_FragColor = vec4(0.02, 0.05, 0.14, 1.0) * c.a * 0.2; return; }",
+  "  vec4 c = mix(texture2D(u_tex, uv), texture2D(u_tex2, uv), u_mix);",
+  // Bóng đổ chỉ hiện ở nền sáng (u_mix = 1).
+  "  if (u_shadow > 0.5) { gl_FragColor = vec4(0.02, 0.05, 0.14, 1.0) * c.a * 0.2 * u_mix; return; }",
+  // dải sáng chạy dọc thân + phía nghiêng lên khi rẽ sáng hơn
   "  float band = 0.5 + 0.5 * sin(uv.x * 16.0 - u_ft * 2.4 + sin(uv.y * 8.0 + u_ft * 0.9) * 1.6);",
   "  float band2 = 0.5 + 0.5 * sin(uv.x * 7.0 + uv.y * 5.0 - u_ft * 1.3);",
   "  float side = (uv.y - 0.49) * 2.0;",
-  "  float k = (1.0 + u_glow * (band * band * 0.4 + band2 * 0.15 - 0.12)) * (1.0 + u_roll * side * 0.35);",
+  "  float glow = 1.0 - 0.5 * u_mix;",
+  "  float k = (1.0 + glow * (band * band * 0.4 + band2 * 0.15 - 0.12)) * (1.0 + u_roll * side * 0.35);",
   "  gl_FragColor = vec4(min(c.rgb * k, vec3(c.a)), c.a);",
   "}",
 ].join("\n");
@@ -315,7 +322,7 @@ function buildDragon(): HTMLCanvasElement {
   return cv;
 }
 
-type SpriteKind = Exclude<CursorKind, "off">;
+type SpriteKind = Exclude<CursorKind, "off" | "target">;
 
 interface CursorSpec {
   /** Sprite thật trong public; nếu lỗi thì dùng bản vẽ dự phòng. */
@@ -352,7 +359,8 @@ const SPECS: Record<SpriteKind, CursorSpec> = {
     sprite: "/spirit-whale-top.webp",
     build: buildWhale,
     ink: "rgb(28,78,168)",
-    inkGrad: ["#1e4fa8", "#3b82f6", "#1e3a8a"],
+    // Đúng demo: bản mực cá voi tô phẳng rgb(28,78,168), không gradient.
+    inkGrad: ["#1c4ea8", "#1c4ea8", "#1c4ea8"],
     whisker: { dark: "160,198,240", light: "28,78,168" },
     mote: { dark: "225,238,255", light: "30,80,170" },
     width: 175,
@@ -388,7 +396,9 @@ export default function CursorFollower() {
   useEffect(() => {
     const sync = () => {
       const raw = document.documentElement.dataset.cursorKind;
-      setKind(raw === "dragon" || raw === "off" ? raw : "whale");
+      setKind(
+        raw === "dragon" || raw === "off" || raw === "target" ? raw : "whale",
+      );
     };
     sync();
     window.addEventListener(CURSOR_KIND_EVENT, sync);
@@ -396,7 +406,7 @@ export default function CursorFollower() {
   }, []);
 
   useEffect(() => {
-    if (!kind || kind === "off") return;
+    if (!kind || kind === "off" || kind === "target") return;
     const spec = SPECS[kind];
     // Phần sprite thật chiếm trên trục u (rồng ~0.64): nén thang sóng cho khớp.
     const span = spec.waveSpan ?? 1;
@@ -540,15 +550,20 @@ export default function CursorFollower() {
       posBuf = attrib("a_pos", xy, gl.DYNAMIC_DRAW);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices), gl.STATIC_DRAW);
+      // Đúng demo: bản phát sáng ở TEXTURE0, bản mực ở TEXTURE1 — shader tự trộn.
+      gl.activeTexture(gl.TEXTURE0);
       texGlow = makeTexture(sprite);
+      gl.activeTexture(gl.TEXTURE1);
       texInk = makeTexture(inkCanvas);
-      ["u_res", "u_off", "u_tex", "u_ft", "u_glow", "u_roll", "u_shadow"].forEach((n) => {
+      gl.activeTexture(gl.TEXTURE0);
+      ["u_res", "u_off", "u_tex", "u_tex2", "u_ft", "u_mix", "u_roll", "u_shadow"].forEach((n) => {
         U[n] = gl!.getUniformLocation(prog!, n);
       });
+      gl.useProgram(prog);
       gl.uniform1i(U.u_tex, 0);
+      gl.uniform1i(U.u_tex2, 1);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      gl.useProgram(prog);
     }
 
     // Nạp sprite thật (asset trong public); nếu lỗi thì vẽ lại hình dự phòng bằng Canvas. Canvas2D chỉ cần
@@ -573,10 +588,13 @@ export default function CursorFollower() {
       rebuildInk();
       if (gl && texGlow && texInk) {
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, texGlow);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sprite);
+        gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D, texInk);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, inkCanvas);
+        gl.activeTexture(gl.TEXTURE0);
       }
     }
     const spriteImg = new Image();
@@ -1071,14 +1089,13 @@ export default function CursorFollower() {
         gl.uniform2f(U.u_res, W, H);
         gl.uniform1f(U.u_ft, T % 1000);
         gl.uniform1f(U.u_roll, roll);
-        gl.uniform1f(U.u_glow, dark ? 1 : 0.5);
+        gl.uniform1f(U.u_mix, dark ? 0 : 1);
         if (!dark && !low) {
-          gl.bindTexture(gl.TEXTURE_2D, texInk);
+          // Bóng đổ phía dưới tạo chiều sâu — chỉ ở nền sáng (u_mix = 1), như demo.
           gl.uniform1f(U.u_shadow, 1);
           gl.uniform2f(U.u_off, 9, 15);
           gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
         }
-        gl.bindTexture(gl.TEXTURE_2D, dark ? texGlow : texInk);
         gl.uniform1f(U.u_shadow, 0);
         gl.uniform2f(U.u_off, 0, 0);
         gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
@@ -1201,6 +1218,9 @@ export default function CursorFollower() {
 
   // Chưa đồng bộ xong hoặc người dùng tắt cursor: không render gì cả.
   if (kind === null || kind === "off") return null;
+
+  // Loại "target": vòng ngắm spring riêng, không dùng engine mesh linh thú.
+  if (kind === "target") return <TargetCursor />;
 
   return (
     <div className="cursor-follower" key={kind} aria-hidden="true">

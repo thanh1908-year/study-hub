@@ -38,8 +38,8 @@ export const DURATION: Record<Subject, string> = {
   tin: `${DURATION_MINUTES.tin} phút`,
 };
 
-/** Thang điểm 3 phần (Phần I 3đ, Phần II 2đ, Phần III 2đ) như Format mới. */
-export const PART_POINTS = [3, 2, 2] as const;
+/** Trọng số 3 phần (Phần I 3đ, Phần II 4đ, Phần III 3đ) của đề tốt nghiệp. */
+export const PART_POINTS = [3, 4, 3] as const;
 
 export const PART_ROMAN = ["I", "II", "III"];
 
@@ -139,11 +139,32 @@ export function gradePart3(problem: Pick<Problem, "official_answer">, input: str
   return compareAnswers(input, problem.official_answer) === "matched";
 }
 
-/** Tổng điểm thang 7 (3 + 2 + 2) từ số câu đúng từng phần. */
-export function totalScore(rightPerPart: number[], counts: number[]): number {
-  let score = 0;
-  for (let i = 0; i < 3; i++) {
-    if (counts[i] > 0) score += (rightPerPart[i] / counts[i]) * PART_POINTS[i];
-  }
-  return Math.round(score * 100) / 100;
+/**
+ * Điểm một câu Phần II theo số ý đúng (mỗi câu tối đa 1 điểm):
+ * 1 ý = 0,1 · 2 ý = 0,25 · 3 ý = 0,5 · 4 ý = 1,0 — đúng cách tính của đề tốt nghiệp.
+ */
+export function part2Credit(right: number): number {
+  return [0, 0.1, 0.25, 0.5, 1][Math.max(0, Math.min(4, right))] ?? 0;
+}
+
+/**
+ * Điểm từng phần trên thang 10, chuẩn hóa theo tổng trọng số của các phần thực có
+ * trong đề: đề đủ ba phần dùng đúng 3 + 4 + 3; nếu thiếu phần nào thì chia lại theo
+ * trọng số các phần còn lại để bài làm đủ vẫn đạt 10.
+ *
+ * `earnedPerPart` là số câu đúng trọn với Phần I/III, còn Phần II là tổng điểm ý
+ * (mỗi câu tối đa 1) để không bỏ sót điểm đúng/sai từng ý.
+ */
+export function partScores(earnedPerPart: number[], counts: number[]): number[] {
+  const presentWeight = [0, 1, 2].reduce((sum, index) => (counts[index] > 0 ? sum + PART_POINTS[index] : sum), 0);
+  if (presentWeight <= 0) return [0, 0, 0];
+  const unit = 10 / presentWeight;
+  return [0, 1, 2].map((index) =>
+    counts[index] > 0 ? (earnedPerPart[index] / counts[index]) * PART_POINTS[index] * unit : 0,
+  );
+}
+
+/** Tổng điểm thang 10 (3 + 4 + 3, chuẩn hóa về 10) từ số câu đúng từng phần. */
+export function totalScore(earnedPerPart: number[], counts: number[]): number {
+  return Math.round(partScores(earnedPerPart, counts).reduce((sum, score) => sum + score, 0) * 100) / 100;
 }

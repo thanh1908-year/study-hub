@@ -10,7 +10,7 @@ import {
 } from "@/lib/cursor";
 
 /**
- * Bộ chọn linh thú theo trỏ chuột (cá voi / rồng / tắt).
+ * Bộ chọn hiệu ứng trỏ chuột (cá voi / rồng / target / tắt).
  * Đọc loại đã lưu khi mount, ghi vào localStorage + data-cursor-kind rồi bắn
  * sự kiện CURSOR_KIND_EVENT để CursorFollower tự dựng lại animation.
  */
