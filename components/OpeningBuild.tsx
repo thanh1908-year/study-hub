@@ -170,6 +170,7 @@ export default function OpeningBuild() {
       window.clearTimeout(skipTimer);
       if (onKey) window.removeEventListener("keydown", onKey);
       document.body.classList.remove("ux-intro-build");
+      document.body.classList.add("ux-intro-done");
       // Bỏ các animation "an toàn" trước paint: engine đã tự trả opacity/visibility.
       root.dataset.opening = "done";
       document.querySelectorAll<HTMLElement>(".hero [data-open-seq]").forEach((el) => {

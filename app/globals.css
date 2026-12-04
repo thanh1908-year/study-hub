@@ -794,6 +794,12 @@ html[data-opening="pending"] main { visibility: hidden; }
 body.ux-intro-build .cursor-follower,
 body.ux-intro-build .target-cursor { display: none; }
 body.ux-intro-build main * { animation: none !important; }
+/* Sau khi crew dựng xong, giữ tắt animation entrance của những khối nó đã dựng:
+   nếu bật lại, CSS sẽ chạy lại từ opacity 0 và làm cả trang nháy một nhịp. */
+body.ux-intro-done .page-transition,
+body.ux-intro-done .hero [data-open-seq],
+body.ux-intro-done .hero-copy h1,
+body.ux-intro-done .quick-card { animation: none !important; }
 
 .opening-skip {
   position: fixed; z-index: 2147483010;
