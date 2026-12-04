@@ -1,18 +1,75 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 const SESSION_KEY = "studyhub-opening-seen";
-/** Chốt an toàn: dù có lỗi, toàn bộ hero vẫn hiện sau mốc này. */
-const HARD_LIMIT_MS = 9000;
-/** Thời gian cursor bay tới phần tử trước khi bắt đầu gõ/veo. */
-const TRAVEL_MS = 360;
-const CREW = [
-  { name: "Minh", color: "#5eead4" },
-  { name: "An", color: "#a78bfa" },
-] as const;
+/** Chốt an toàn: dù engine lỗi/treo, toàn bộ trang vẫn hiện sau mốc này. */
+const HARD_LIMIT_MS = 20000;
+/** Engine crew (port từ UX Pilot) chạy trên DOM thật, không overlay/iframe. */
+const ENGINE_URL = "/vendor/build-crew.js?v=20261204";
 
-const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+interface CrewApi {
+  skip(): void;
+  dispose(): void;
+  pause(paused?: boolean): void;
+  elapsed(): number;
+  finished: Promise<void>;
+}
+
+type BuildCrew = (options: Record<string, unknown>) => CrewApi;
+
+declare global {
+  interface Window {
+    __studyhubBuildCrew?: BuildCrew;
+  }
+}
+
+let enginePromise: Promise<BuildCrew> | null = null;
+
+/** Nạp engine một lần cho cả tab; file tĩnh trong `public/vendor` nên không vào bundle chính. */
+function loadEngine(): Promise<BuildCrew> {
+  if (typeof window === "undefined") return Promise.reject(new Error("no window"));
+  if (window.__studyhubBuildCrew) return Promise.resolve(window.__studyhubBuildCrew);
+  if (enginePromise) return enginePromise;
+
+  enginePromise = new Promise<BuildCrew>((resolve, reject) => {
+    const done = () => {
+      if (window.__studyhubBuildCrew) resolve(window.__studyhubBuildCrew);
+      else reject(new Error("crew engine không xuất buildCrew"));
+    };
+    const existing = document.querySelector<HTMLScriptElement>("script[data-crew-engine]");
+    if (existing) {
+      if (existing.dataset.loaded === "1") done();
+      else {
+        existing.addEventListener("load", done, { once: true });
+        existing.addEventListener("error", () => reject(new Error("crew engine load error")), { once: true });
+      }
+      return;
+    }
+    const script = document.createElement("script");
+    script.type = "module";
+    script.src = ENGINE_URL;
+    script.dataset.crewEngine = "";
+    script.addEventListener("load", () => {
+      script.dataset.loaded = "1";
+      done();
+    });
+    script.addEventListener("error", () => reject(new Error("crew engine load error")), { once: true });
+    document.head.appendChild(script);
+  });
+  return enginePromise;
+}
+
+/** Số con trỏ theo sức máy, giống trang tham chiếu: 8 / 12 / 20. */
+function crewSize(): number {
+  const hc = navigator.hardwareConcurrency || 8;
+  const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory || 8;
+  const coarse = window.matchMedia("(pointer: coarse)").matches;
+  if (hc <= 2 || mem <= 2) return 8;
+  if (coarse || hc <= 4 || mem <= 4) return 12;
+  return 20;
+}
 
 /**
  * Mạch in nền ngẫu nhiên kiểu trang thaytung: đường kẻ góc vuông + chấm đầu
@@ -49,25 +106,26 @@ function buildCircuitBackground(width: number, height: number): string {
 }
 
 /**
- * Opening mới của trang chủ: không còn overlay/iframe — hai cursor "Minh" và
- * "An" bay ngay trên hero và dựng từng phần tử (gõ chữ theo clip-path cho chữ,
- * veo từ trên xuống cho khối), rồi tan đi để trang tự nhiên như bình thường.
- *
- * Cảm hứng: engine UX Pilot (chọn phần tử → reveal theo clip-path) và bố cục
- * màn hình đầu kiểu thaytung (kicker monospace + line gradient, tiêu đề xếp
- * chồng, pill, card glass, mạch in nền).
- *
- * Script trước paint trong layout gán `html[data-opening]`: lượt xem thứ hai,
- * reduced-motion hoặc tắt JS thì phần tử luôn hiển thị bình thường (không giật).
+ * Màn mở đầu kiểu "crew dựng trang" (như kyhao.id.vn): nhiều con trỏ bay vào,
+ * kéo khung chọn, gõ chữ và dựng lại từng phần của trang chủ trên chính DOM
+ * thật — không overlay, không iframe. Dựng xong thì tự cuộn về đầu, con trỏ tan.
+
+ * Giữ hành vi cũ: chỉ chạy một lần mỗi phiên tab (script trong <head> đặt
+ * `data-opening` trước paint), tôn trọng `prefers-reduced-motion`, có nút
+ * "Bỏ qua"/Escape và chốt an toàn để không bao giờ khóa nội dung.
  */
 export default function OpeningBuild() {
   const [running, setRunning] = useState(false);
-  const stopRef = useRef<(() => void) | null>(null);
+  const [mounted, setMounted] = useState(false);
+  const skipRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
     const hero = document.querySelector<HTMLElement>(".hero");
-    const seq = hero ? Array.from(hero.querySelectorAll<HTMLElement>("[data-open-seq]")) : [];
 
     // Mạch in nền: gắn cả khi không chạy opening để trang vẫn có nền thaytung.
     if (hero) {
@@ -81,141 +139,138 @@ export default function OpeningBuild() {
     }
 
     if (root.dataset.opening !== "play") return;
-
-    if (seq.length === 0 || !hero) {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       root.dataset.opening = "done";
       return;
     }
 
-    // Đánh dấu đã xem ngay khi bắt đầu: nếu người dùng reload giữa chừng thì
-    // lượt sau không chạy lại (script trong <head> đọc giá trị này trước paint).
-    // Không dùng cờ "đã phát" ở đây: React StrictMode (dev) chạy effect hai lần,
-    // lần thứ hai phải được phép dựng lại chứ không được kết thúc opening sớm.
+    const page = document.querySelector<HTMLElement>("main") ?? hero;
+    if (!page) {
+      root.dataset.opening = "done";
+      return;
+    }
+
+    // Đánh dấu đã xem ngay khi bắt đầu: reload giữa chừng sẽ không chạy lại.
     try {
       sessionStorage.setItem(SESSION_KEY, "1");
     } catch {
-      // Private mode: vẫn cho xem opening trong phiên hiện tại.
+      // Private mode: vẫn cho xem trong phiên hiện tại.
     }
 
     let stopped = false;
-    const cursors: HTMLDivElement[] = [];
+    let timer = 0;
+    let skipTimer = 0;
+    let api: CrewApi | null = null;
+    let onKey: ((event: KeyboardEvent) => void) | null = null;
 
-    const cleanup = () => {
-      seq.forEach((el) => {
-        el.style.opacity = "1";
-        el.style.clipPath = "";
-        el.style.transition = "";
-        // Khóa animation vào trang: tránh fade-up chạy lại sau khi mở xong.
+    const finish = () => {
+      if (stopped) return;
+      stopped = true;
+      window.clearTimeout(timer);
+      window.clearTimeout(skipTimer);
+      if (onKey) window.removeEventListener("keydown", onKey);
+      document.body.classList.remove("ux-intro-build");
+      // Bỏ các animation "an toàn" trước paint: engine đã tự trả opacity/visibility.
+      root.dataset.opening = "done";
+      document.querySelectorAll<HTMLElement>(".hero [data-open-seq]").forEach((el) => {
         el.style.animation = "none";
       });
-      cursors.forEach((cursor) => cursor.remove());
-      root.dataset.opening = "done";
       setRunning(false);
     };
 
-    const stop = () => {
+    const skip = () => {
       if (stopped) return;
-      stopped = true;
-      cleanup();
-    };
-    stopRef.current = stop;
-
-    // Trả về true nếu đã dừng (skip/gỡ) để coroutine thoát sớm.
-    const wait = async (ms: number) => {
-      await sleep(ms);
-      return stopped;
-    };
-
-    const makeCursor = (name: string, color: string) => {
-      const node = document.createElement("div");
-      node.className = "opening-cursor";
-      node.style.setProperty("--cursor-color", color);
-      node.innerHTML =
-        `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">` +
-        `<path fill="currentColor" d="M5.5 2.2 18.3 12l-5.71.1 3.1 5.9-2.4 1.3-3.1-6-4.7 3.9z"/></svg>` +
-        `<span class="opening-cursor-tag">${name}</span>`;
-      hero.appendChild(node);
-      cursors.push(node);
-      return node;
-    };
-
-    const heroBox = hero.getBoundingClientRect();
-    const c1 = makeCursor(CREW[0].name, CREW[0].color);
-    const c2 = makeCursor(CREW[1].name, CREW[1].color);
-    // Đặt vị trí xuất phát ngay, không cho transition trượt từ góc màn hình.
-    c1.style.transition = "none";
-    c2.style.transition = "none";
-    c1.style.transform = `translate3d(${Math.round(heroBox.width * 0.4)}px, ${Math.round(heroBox.height * 0.14)}px, 0)`;
-    c2.style.transform = `translate3d(${Math.round(heroBox.width * 0.72)}px, ${Math.round(heroBox.height * 0.58)}px, 0)`;
-    void hero.offsetWidth;
-    c1.style.transition = "";
-    c2.style.transition = "";
-    c1.classList.add("is-in");
-    c2.classList.add("is-in");
-    setRunning(true);
-
-    /** Gõ chữ: clip-path veo từ trái sang phải, cursor chạy theo mép veo. */
-    const reveal = async (el: HTMLElement, cursor: HTMLDivElement) => {
-      const heroRect = hero.getBoundingClientRect();
-      const box = el.getBoundingClientRect();
-      const isType = el.dataset.open === "type";
-
-      cursor.style.transition = `transform ${TRAVEL_MS}ms cubic-bezier(.2, .75, .2, 1)`;
-      cursor.style.transform = `translate3d(${box.left - heroRect.left + 6}px, ${box.top - heroRect.top + 4}px, 0)`;
-      if (await wait(TRAVEL_MS + 40)) return;
-
-      const chars = (el.textContent || "").trim().length;
-      const dur = isType ? Math.min(1100, Math.max(420, chars * 14)) : 460;
-
-      el.style.opacity = "1";
-      el.style.clipPath = isType ? "inset(0 100% 0 0)" : "inset(0 0 100% 0)";
-      void el.offsetWidth; // Ép reflow để transition clip-path chạy từ trạng thái ẩn.
-      el.style.transition = `clip-path ${dur}ms linear`;
-      el.style.clipPath = "inset(0 0 0 0)";
-
-      cursor.style.transition = `transform ${dur}ms linear`;
-      const targetX = isType ? box.left - heroRect.left + box.width : box.left - heroRect.left + box.width / 2;
-      const targetY = box.top - heroRect.top + (isType ? box.height * 0.72 : box.height * 0.5);
-      cursor.style.transform = `translate3d(${Math.round(targetX)}px, ${Math.round(targetY)}px, 0)`;
-
-      if (await wait(dur + 60)) return;
-      el.style.transition = "";
-      cursor.classList.add("is-select");
-      if (await wait(170)) return;
-      cursor.classList.remove("is-select");
-    };
-
-    const runLane = async (els: HTMLElement[], cursor: HTMLDivElement) => {
-      for (const el of els) {
-        if (stopped) return;
-        await reveal(el, cursor);
+      if (api) {
+        try {
+          api.skip();
+        } catch {
+          finish();
+          return;
+        }
+        // `skip()` reveal toàn bộ rồi tự kết thúc sau ~600ms; chốt thêm một nhịp.
+        skipTimer = window.setTimeout(finish, 1400);
+      } else {
+        finish();
       }
     };
+    skipRef.current = skip;
 
-    const laneA = seq.filter((el) => el.dataset.openLane !== "b");
-    const laneB = seq.filter((el) => el.dataset.openLane === "b");
-    window.setTimeout(() => stop(), HARD_LIMIT_MS);
-    void (async () => {
-      await Promise.all([runLane(laneA, c1), runLane(laneB, c2)]);
-      if (stopped) return;
-      // Xong: cho cursor tan nhẹ rồi trả trang về trạng thái tĩnh.
-      stopped = true;
-      cursors.forEach((cursor) => cursor.classList.add("is-leaving"));
-      await sleep(430);
-      cleanup();
-    })();
+    onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      skip();
+    };
+    window.addEventListener("keydown", onKey);
+
+    // Giữ nội dung kín (html[data-opening="pending"] main) trong lúc chờ engine,
+    // nhưng đổi khỏi "play" để bộ hẹn giờ an toàn trong <head> không mở trang giữa chừng.
+    root.dataset.opening = "pending";
+    setRunning(true);
+
+    timer = window.setTimeout(() => {
+      try {
+        api?.dispose();
+      } catch {
+        /* ignore */
+      }
+      finish();
+    }, HARD_LIMIT_MS);
+
+    loadEngine()
+      .then((buildCrew) => {
+        if (stopped) return;
+        // Bỏ lớp ẩn và trạng thái "pending" NGAY trước khi engine đo DOM, cùng một task,
+        // nên không có khung hình nào lộ nội dung chưa dựng.
+        document.body.classList.add("ux-intro-build");
+        root.dataset.opening = "build";
+        api = buildCrew({
+          root: page,
+          scope: "page",
+          crew: crewSize(),
+          duration: 6000,
+          speed: 1,
+          text: "type",
+          names: false,
+          keepCursors: true,
+          stayAfterBuild: false,
+          guides: true,
+          crosshair: true,
+          delay: 120,
+          respectReducedMotion: true,
+          onComplete: finish,
+        });
+      })
+      .catch(() => {
+        finish();
+      });
 
     return () => {
-      stopped = true;
-      cursors.forEach((cursor) => cursor.remove());
-      stopRef.current = null;
+      window.clearTimeout(timer);
+      window.clearTimeout(skipTimer);
+      if (onKey) window.removeEventListener("keydown", onKey);
+      document.body.classList.remove("ux-intro-build");
+      try {
+        api?.dispose();
+      } catch {
+        /* ignore */
+      }
+      if (
+        root.dataset.opening === "build" ||
+        root.dataset.opening === "pending" ||
+        root.dataset.opening === "play"
+      ) {
+        root.dataset.opening = "done";
+      }
+      skipRef.current = null;
     };
   }, []);
 
-  if (!running) return null;
-  return (
-    <button className="opening-skip" type="button" onClick={() => stopRef.current?.()}>
-      Bỏ qua
-    </button>
+  if (!running || !mounted) return null;
+
+  return createPortal(
+    <button className="opening-skip" type="button" onClick={() => skipRef.current?.()}>
+      Bỏ qua <span aria-hidden="true">→</span>
+    </button>,
+    document.body,
   );
 }

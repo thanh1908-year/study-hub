@@ -13,8 +13,9 @@ export const metadata: Metadata = {
 
 // Đặt theme và trạng thái hiệu ứng dựng hero trước khi React hydrate để không giật lúc tải trang.
 const themeScript = `try{var t=localStorage.getItem('studyhub-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';}document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='dark';}`;
-// Chỉ chạy opening một lần mỗi tab; máy bật reduced-motion thì bỏ qua ngay từ trước paint.
-const openingScript = `try{var s=sessionStorage.getItem('studyhub-opening-seen')==='1'||window.matchMedia('(prefers-reduced-motion: reduce)').matches;document.documentElement.dataset.opening=s?'skip':'play';}catch(e){document.documentElement.dataset.opening='play';}`;
+// Chỉ chạy opening một lần mỗi tab ở trang chủ; máy bật reduced-motion thì bỏ qua ngay từ trước paint.
+// Khi sẽ chạy, preload engine crew ngay từ <head> để lúc hydrate xong là dựng được, không phải chờ tải.
+const openingScript = `try{var s=sessionStorage.getItem('studyhub-opening-seen')==='1'||window.matchMedia('(prefers-reduced-motion: reduce)').matches;var home=location.pathname==='/'||location.pathname==='';var play=!s&&home;document.documentElement.dataset.opening=play?'play':'skip';if(play){var l=document.createElement('link');l.rel='modulepreload';l.href='/vendor/build-crew.js?v=20261204';document.head.appendChild(l);setTimeout(function(){if(document.documentElement.dataset.opening==='play'){document.documentElement.dataset.opening='done';}},12000);}}catch(e){document.documentElement.dataset.opening='skip';}`;
 // Đọc loại linh thú theo trỏ chuột đã lưu trước khi hydrate để CursorFollower hiện đúng ngay (không loá).
 const cursorScript = `try{var k=localStorage.getItem('studyhub-cursor');if(k!=='off'&&k!=='dragon'&&k!=='target')k='whale';document.documentElement.dataset.cursorKind=k;}catch(e){document.documentElement.dataset.cursorKind='whale';}`;
 
